@@ -14,10 +14,13 @@ from PyQt6.QtWidgets import QApplication, QMessageBox, QWidget
 
 from pyrpoc.app.application import Application
 from pyrpoc.app.session.autosave import Autosave
+from pyrpoc.app.session.checkpoint import Checkpoint
 from pyrpoc.app.session.file import SessionFile, default_session_path
+from pyrpoc.app.session.reconnect import connect_saved_devices
+from pyrpoc.app.shortcuts.controller import Shortcuts
+from pyrpoc.app.shortcuts.keymap import shortcuts_path
 from pyrpoc.app.theme.manager import ThemeController
 from pyrpoc.app.window import MainWindow
-from pyrpoc.engine.device_inventory.inventory import DeviceInventory
 
 log = logging.getLogger("pyrpoc")
 
@@ -83,18 +86,6 @@ def build(
     return app, window, autosave
 
 
-def connect_saved_devices(window: QWidget, inventory: DeviceInventory) -> None:
-    """Connect the devices that keep a session, saying which could not."""
-    failed = inventory.open_sessions()
-    # They stay in the inventory, so connecting later is one click in the Devices panel.
-    if not failed:
-        return
-    lines = "\n".join(f"{inventory.name(device)}: {inventory.fault(device)}" for device in failed)
-    QMessageBox.warning(
-        window, "Devices Not Connected", f"These devices could not connect:\n\n{lines}"
-    )
-
-
 def parse_args() -> tuple[argparse.Namespace, list[str]]:
     """pyrpoc's own flags, and the rest of the command line, which is Qt's."""
     parser = argparse.ArgumentParser(prog="pyrpoc")
@@ -133,6 +124,8 @@ def main() -> int:
     fit_to_available_screen(window, 1400, 850)
     window.show()
     autosave.restore()
+    # The checkpoint is the setup as it opened, before anything is changed by hand.
+    Shortcuts(window, Checkpoint(autosave), shortcuts_path())
     connect_saved_devices(window, app.inventory)
     fit_to_available_screen(window)
     # A session tends to use a few programs, so they are chosen afresh from last time's.

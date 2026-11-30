@@ -14,6 +14,9 @@ The instructions here are for windows. This project uses `uv`: to get set up, fo
 
 Then, any time you want to open pyrpoc, open the command line and type the command `pyrpoc`. 
 
+## Keyboard shortcuts
+Function keys bring up the Acquisition panel, Devices panel, Data Library and Mask Editor, and save or go back to a checkpoint of your setup (taken when pyrpoc opens), in case a misclick changes something. Assign the keys in **Settings > Keyboard Shortcuts...**; **Help > Shortcuts Guide** (F1 by default) lists them. See [docs/shortcuts.md](docs/shortcuts.md).
+
 ## Developer installation
 
 1. Clone the repository and navigate to the project root.

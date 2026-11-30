@@ -33,6 +33,12 @@ class MainMenuBar(QMenuBar):
         self._style_group = QActionGroup(self)
         self._style_group.setExclusive(True)
 
+        # Filled by ``Shortcuts``, which owns the keyboard shortcut actions.
+        self.settings_menu = QMenu("Se&ttings", self)
+        self.addMenu(self.settings_menu)
+        self.help_menu = QMenu("&Help", self)
+        self.addMenu(self.help_menu)
+
     def populate_add_menus(
         self,
         displays: dict[str, list[tuple[str, str]]],

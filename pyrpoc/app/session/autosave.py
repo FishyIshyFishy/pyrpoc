@@ -10,7 +10,7 @@ from PyQt6.QtCore import QObject, QTimer
 from pyrpoc.app.application import Application
 from pyrpoc.app.window import MainWindow
 
-from .file import SaveState, SessionFile
+from .file import SaveState, SessionFile, SessionState
 from .restore import apply, capture, seed_defaults
 
 log = logging.getLogger(__name__)
@@ -50,9 +50,13 @@ class Autosave(QObject):
             log.warning("could not save the session to %s", self.store.path, exc_info=True)
 
     def restore(self) -> None:
+        self.apply_state(self.store.load())
+
+    def apply_state(self, state: SessionState) -> None:
+        """Rebuild the application from ``state``, then save it as the session."""
         self.suspended = True
         try:
-            apply(self.store.load(), self.app, self.window)
+            apply(state, self.app, self.window)
             seed_defaults(self.app)
         finally:
             self.suspended = False

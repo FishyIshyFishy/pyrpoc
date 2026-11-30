@@ -69,10 +69,11 @@ class MainWindow(QWidget):
 
         self.dock_manager = qtads.CDockManager(self)
         self.dock_manager.setStyleSheet("")
-        # restoreState() and teardown both close docks, and closing an added
+        # restoreState(), teardown and hiding by shortcut all close docks, and closing an added
         # panel's dock deletes the panel; these guard the inventory meanwhile.
         self.restoring_layout = False
         self.shutting_down = False
+        self.hiding_panel = False
         self.dock_by_key: dict[DockKey, qtads.CDockWidget] = {}
         self.fixed_panels: dict[DockKey, Panel] = {}
         self.panel_docks: dict[DataPanel, qtads.CDockWidget] = {}
@@ -245,16 +246,38 @@ class MainWindow(QWidget):
         """Drop an added panel, from its tab's close button or its menu entry."""
         # Deferred, because both arrive in a signal from the thing about to be deleted. A close
         # and an uncheck can both arrive for one gesture; the second finds the panel already gone.
-        if self.restoring_layout or self.shutting_down:
+        if self.restoring_layout or self.shutting_down or self.hiding_panel:
             return
         if panel not in self.panel_docks:
             return
         QTimer.singleShot(0, lambda p=panel: self.remove_panel(p))
 
     def on_panel_toggled(self, panel: DataPanel, visible: bool) -> None:
-        """Unchecking an added panel deletes it; there is nothing to re-check."""
-        if not visible:
+        """Unchecking an added panel deletes it; re-checking one a shortcut hid shows it."""
+        if visible:
+            self.set_panel_shown(panel, True)
+        else:
             self.discard_panel(panel)
+
+    def set_panel_shown(self, panel: DataPanel, shown: bool) -> None:
+        """Hide an added panel without deleting it, or bring it back to the front."""
+        dock = self.panel_docks[panel]
+        self.hiding_panel = True
+        try:
+            dock.toggleView(shown)
+        finally:
+            self.hiding_panel = False
+        self.sync_panel_action(panel)
+        if shown:
+            bring_forward(dock)
+        self.screen_changed.emit()
+
+    def sync_panel_action(self, panel: DataPanel) -> None:
+        """Tick an added panel's menu entry while it shows, untick it while hidden."""
+        action = self.panel_actions[panel]
+        action.blockSignals(True)
+        action.setChecked(not self.panel_docks[panel].isClosed())
+        action.blockSignals(False)
 
     def save_dock_layout(self) -> str | None:
         state = self.dock_manager.saveState()
@@ -272,6 +295,9 @@ class MainWindow(QWidget):
             finally:
                 self.restoring_layout = self.device_docks.frozen = False
         self.placement.release()
+        # A layout saved while an added panel was hidden restores it hidden.
+        for panel in self.panel_docks:
+            self.sync_panel_action(panel)
         self.refresh_panels_menu()
 
     def refresh_panels_menu(self) -> None:
@@ -290,3 +316,14 @@ class MainWindow(QWidget):
         self.shutting_down = self.device_docks.frozen = True
         self.closing.emit()
         super().closeEvent(event)
+
+
+def bring_forward(dock: qtads.CDockWidget) -> None:
+    """Show a dock, make it its area's current tab and raise the window it sits in."""
+    dock.toggleView(True)
+    dock.setAsCurrentTab()
+    window = dock.window()
+    # Typed optional, though a dock added to the manager always sits in a window.
+    if window is not None:
+        window.raise_()
+        window.activateWindow()
