@@ -29,7 +29,7 @@ Closing it with its tab's close button still removes it, as before.</p>
 the program inputs, the save name and folder, and the selected program. If a misclick changes
 one you did not mean to, <b>Revert to Checkpoint</b> puts them back, after asking, and the
 devices reconnect. It never touches collected data (the Data Library and saved files), the
-masks, the open windows or the layout, so a Mask Editor keeps its work.
+masks, the open windows or the layout, so a Mask Editor or a Z-axis Profile keeps its work.
 Once the settings are how you want them, <b>Save Checkpoint</b> makes them the ones to go back
 to. The checkpoint lasts until pyrpoc closes. Both are also in the <b>Settings</b> menu.</p>
 """
