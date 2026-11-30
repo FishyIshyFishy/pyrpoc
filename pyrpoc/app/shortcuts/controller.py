@@ -120,9 +120,10 @@ class Shortcuts(QObject):
         answer = QMessageBox.question(
             self.window,
             "Revert to Checkpoint",
-            f"Put pyrpoc back as it was at {self.taken_at()}?\n\n"
-            "This replaces the devices and their settings, the program inputs, the open panels "
-            "and the window layout. Acquired data in the Data Library is kept.",
+            f"Put the acquisition settings back as they were at {self.taken_at()}?\n\n"
+            "This puts back the devices and their settings, the program inputs, the save name "
+            "and folder, and the selected program. Collected data, masks, open windows and the "
+            "layout stay as they are.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
             QMessageBox.StandardButton.Cancel,
         )

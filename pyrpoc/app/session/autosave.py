@@ -4,13 +4,14 @@ restore and reset actions."""
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 
 from PyQt6.QtCore import QObject, QTimer
 
 from pyrpoc.app.application import Application
 from pyrpoc.app.window import MainWindow
 
-from .file import SaveState, SessionFile, SessionState
+from .file import SaveState, SessionFile
 from .restore import apply, capture, seed_defaults
 
 log = logging.getLogger(__name__)
@@ -50,14 +51,19 @@ class Autosave(QObject):
             log.warning("could not save the session to %s", self.store.path, exc_info=True)
 
     def restore(self) -> None:
-        self.apply_state(self.store.load())
+        state = self.store.load()
 
-    def apply_state(self, state: SessionState) -> None:
-        """Rebuild the application from ``state``, then save it as the session."""
-        self.suspended = True
-        try:
+        def rebuild() -> None:
             apply(state, self.app, self.window)
             seed_defaults(self.app)
+
+        self.change_quietly(rebuild)
+
+    def change_quietly(self, change: Callable[[], None]) -> None:
+        """Make a many-step change without saving each step, then save once."""
+        self.suspended = True
+        try:
+            change()
         finally:
             self.suspended = False
         self.save_now()

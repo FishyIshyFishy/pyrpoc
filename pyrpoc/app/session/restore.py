@@ -9,6 +9,8 @@ from typing import Any
 from pyrpoc.app.application import Application
 from pyrpoc.app.window import MainWindow
 from pyrpoc.core.device import Device, decode_config, encode_config
+from pyrpoc.core.program_input import program_input_registry
+from pyrpoc.engine.acquisition.program_inputs import ProgramInputsStore
 from pyrpoc.engine.device_inventory.inventory import DeviceInventory
 from pyrpoc.plugins import data_panel_registry, device_registry
 from pyrpoc.utils.widgets.device_panel import has_panel
@@ -130,6 +132,33 @@ def apply(state: SessionState, app: Application, window: MainWindow) -> None:
     window.restore_fixed_panel_states(screen.panels)
     # Every dock exists now; the saved layout goes on last, and the panels into their docks.
     window.restore_dock_layout(screen.ads_layout)
+
+
+def apply_settings(
+    state: WorkingState, app: Application, window: MainWindow, keep: frozenset[str]
+) -> None:
+    """Put back the devices, their settings, the program inputs and the save target from
+    ``state``. Panels, the layout, the library and the inputs in ``keep`` stay as they are."""
+    app.inventory.clear()
+    reopen = restore_devices(state, app)
+    restore_inputs(app.inputs, state.program_inputs, keep)
+    for device in reopen:
+        window.device_docks.open(device)
+    app.runs.set_save(
+        name=state.save.name, directory=state.save.directory, enabled=state.save.enabled
+    )
+
+
+def restore_inputs(store: ProgramInputsStore, raw: dict[str, Any], keep: frozenset[str]) -> None:
+    """Set each restored input to its value in ``raw``, or its default when ``raw`` has none,
+    telling subscribers, so open panels show it. Inputs in ``keep`` are left alone."""
+    # Set one by one rather than cleared and loaded, which tells no one: the panels stay open.
+    for key in sorted(set(store.to_dict()) | set(raw)):
+        program_input = program_input_registry.get(key)
+        if key in keep or program_input is None or not program_input.restored:
+            continue
+        value = program_input.rule.decode(raw[key]) if key in raw else program_input.default
+        store.set(key, value)
 
 
 def seed_defaults(app: Application) -> None:

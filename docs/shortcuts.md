@@ -12,14 +12,14 @@ Function keys (F1 to F12) move between pyrpoc's windows and protect the setup fr
 | F4 | Data Library | The same, for the Data Library. |
 | F5 | Mask Editor | Opens a Mask Editor if there is none. Otherwise each press shows the next open editor, and after the last one it hides them all. |
 | F9 | Save Checkpoint | Makes the setup as it is now the one to go back to. |
-| F12 | Revert to Checkpoint | After asking, puts the setup back as it was at the checkpoint. Not while a run is going. |
+| F12 | Revert to Checkpoint | After asking, puts the acquisition settings back as they were at the checkpoint. Collected data, masks, open windows and layout are not touched. Not while a run is going. |
 
 - **Changing the keys:** Settings > Keyboard Shortcuts... Each key does one thing, so giving a key to a second action takes it from the first (the dialog says so). Restore Defaults puts back the table above. The keys are kept between launches in `%APPDATA%\pyrpoc\shortcuts.json`, beside `session.json`.
 - **The guide:** Help > Shortcuts Guide (F1) shows the same table with the keys as they are assigned now, and how to use them.
 - **Where they work:** in any pyrpoc window, including floating panels. They do not work while a dialog that waits for an answer is open.
 - **Hiding is not closing:** a Mask Editor hidden with its key keeps its masks and comes back as it was, like a minimized window. While it is hidden its entry in the Panels menu is unticked, and ticking it shows the editor again. The tab's close button and unticking a showing editor still remove it, as before.
 - **Mask Editor with several open** (for example mosaic imaging): presses go hidden > editor 1 > editor 2 > ... > all hidden. To open another editor, use the Displays menu as before. If one editor is showing but behind another window, the first press brings it forward instead of hiding it.
-- **The checkpoint:** taken when pyrpoc opens, after the saved session is restored. It holds the devices and their settings, the program inputs, the open panels and the window layout. Revert to Checkpoint (F12, or the Settings menu, which shows when it was taken) asks first, then rebuilds all of that and reconnects the devices. Data already in the Data Library is kept. Save Checkpoint (F9) replaces it. The checkpoint lives in memory only and is gone when pyrpoc closes.
+- **The checkpoint:** taken when pyrpoc opens, after the saved session is restored. It holds the acquisition settings: the devices and their settings, the program inputs (except the masks), the save name and folder, and the selected program. Revert to Checkpoint (F12, or the Settings menu, which shows when it was taken) asks first, puts those back and reconnects the devices. It does not touch collected data (the Data Library and saved files), the masks, the open windows or the layout, so Mask Editors keep their work. A device's own panel, if it was open, reopens in its default place. Save Checkpoint (F9) replaces it. The checkpoint lives in memory only and is gone when pyrpoc closes.
 
 ## For developers
 
@@ -32,7 +32,7 @@ Everything lives in `app/`, the composition root. The engine and the plugins did
 - `app/shortcuts/controller.py`: `Shortcuts`, which makes one `QAction` per command with `ApplicationShortcut` context, so keys work from floating docks. It fills the Settings and Help menus, and handles saving and reverting the checkpoint (asks first, refuses during a live run, reconnects devices after).
 - `app/shortcuts/dialog.py`: Settings > Keyboard Shortcuts.
 - `app/shortcuts/guide.py`: Help > Shortcuts Guide.
-- `app/session/checkpoint.py`: `Checkpoint`, a captured `SessionState` held in memory, taken and reverted through `Autosave`.
+- `app/session/checkpoint.py`: `Checkpoint`, the captured `WorkingState` and the Acquisition panel's selected program, held in memory. `KEPT_INPUTS` (the masks) is left alone by a revert.
 - `app/session/reconnect.py`: `connect_saved_devices`, moved unchanged from `main.py` so a revert can reconnect devices the same way launch does.
 
 ### Changed files
@@ -42,7 +42,8 @@ Everything lives in `app/`, the composition root. The engine and the plugins did
   - `on_panel_toggled`: re-ticking a hidden panel now shows it; unticking still deletes it.
   - New module function `bring_forward(dock)`.
 - `app/menubar.py`: empty `settings_menu` ("Settings") and `help_menu` ("Help") after Style, filled by `Shortcuts`.
-- `app/session/autosave.py`: `restore()` now calls the new `apply_state(state)`, which the checkpoint reuses. Behaviour unchanged.
+- `app/session/autosave.py`: the suspend-then-save-once around `restore()` is now `change_quietly(change)`, which the checkpoint reuses. Behaviour unchanged.
+- `app/session/restore.py`: new `apply_settings` (devices, program inputs, save target; panels and layout untouched) and `restore_inputs`, which sets inputs one by one through `ProgramInputsStore.set` so open panels hear of them. `clear()` and `load_dict()` tell no one, which is fine at launch but not with panels open. `apply()` is unchanged.
 - `main.py`: builds `Shortcuts(window, Checkpoint(autosave), shortcuts_path())` right after `autosave.restore()`, and imports `connect_saved_devices` from its new home.
 
 ### Adding a command
@@ -58,3 +59,4 @@ The dialog, the guide and the saved file pick it up from `COMMANDS`.
 - Hiding an added panel by shortcut needed a `hiding_panel` guard in `MainWindow.discard_panel`, because ADS emits `closed` on hide. Re-ticking a hidden panel in the Panels menu now shows it again.
 - `connect_saved_devices` moved from `main.py` to `app/session/reconnect.py` so a revert can reconnect devices.
 - `app/shortcuts` is not named in the "Inside app" import contract. It sits above `session` and `window`.
+- The checkpoint holds acquisition settings only (devices, program inputs except `MASKS`, save target, selected program), not panels or layout. Its revert sets inputs one by one through `ProgramInputsStore.set` (`app/session/restore.py: restore_inputs`), because `clear()`/`load_dict()` notify no one and the panels stay open.

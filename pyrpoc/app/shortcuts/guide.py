@@ -25,12 +25,13 @@ hidden, its entry in the <b>Panels</b> menu is unticked: ticking it shows the ed
 Closing it with its tab's close button still removes it, as before.</p>
 
 <h3>The checkpoint</h3>
-<p>When pyrpoc opens it remembers the setup: the devices and their settings, the program
-inputs, the open panels and the window layout. If a misclick changes something you did not
-mean to, <b>Revert to Checkpoint</b> puts it all back, after asking. Acquired data in the Data
-Library is not touched, and devices reconnect afterwards. Once the setup is how you want it,
-<b>Save Checkpoint</b> makes it the one to go back to. The checkpoint lasts until pyrpoc closes.
-Both are also in the <b>Settings</b> menu.</p>
+<p>When pyrpoc opens it remembers the acquisition settings: the devices and their settings,
+the program inputs, the save name and folder, and the selected program. If a misclick changes
+one you did not mean to, <b>Revert to Checkpoint</b> puts them back, after asking, and the
+devices reconnect. It never touches collected data (the Data Library and saved files), the
+masks, the open windows or the layout, so a Mask Editor keeps its work.
+Once the settings are how you want them, <b>Save Checkpoint</b> makes them the ones to go back
+to. The checkpoint lasts until pyrpoc closes. Both are also in the <b>Settings</b> menu.</p>
 """
 
 

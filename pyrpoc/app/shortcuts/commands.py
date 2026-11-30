@@ -52,14 +52,16 @@ COMMANDS = (
     Command(
         "save_checkpoint",
         "Save Checkpoint",
-        "Replaces the checkpoint with the setup as it is now.",
+        "Replaces the checkpoint with the acquisition settings as they are now.",
         "F9",
     ),
     Command(
         "revert_checkpoint",
         "Revert to Checkpoint",
-        "After asking, puts the devices, their settings, the program inputs, the open panels and "
-        "the window layout back as they were at the checkpoint. Not while a run is going.",
+        "After asking, puts the acquisition settings back as they were at the checkpoint: the "
+        "devices and their settings, the program inputs, the save name and folder, and the "
+        "selected program. Collected data, masks, open windows and the layout are not touched. "
+        "Not while a run is going.",
         "F12",
     ),
 )
