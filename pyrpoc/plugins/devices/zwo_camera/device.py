@@ -158,5 +158,10 @@ class ZwoCamera(Device):
             "camera": asdict(session.backend.info),
             "trigger": trigger_summary(session.backend.info),
             "controls": session.call(session.control_values),
-            "telemetry": asdict(session.telemetry),
+            # Not the frame rate or buffer: they belong to a capture, and a run reports its own.
+            "cooler": {
+                key: value
+                for key, value in asdict(session.telemetry).items()
+                if key not in ("fps", "buffer_used")
+            },
         }

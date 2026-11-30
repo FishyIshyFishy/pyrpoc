@@ -36,7 +36,7 @@ The image viewers, the Mask Editor and any other panel that shows images work on
   - The camera's panel shows the same under the cooler readout: `16.1 fps, buffer 12% full`.
 - **After a Kinetics run:**
   - The status line gives the frames saved, the rate reached, and any frames lost or late.
-  - `<name>_frames_camera.json` keeps the full results.
+  - `<name>_frames_camera.json` keeps the full results, under `results`: `raw_fps`, frames lost or dropped, and the interval reached.
 - **Speed Test, in the camera's panel:**
   - **Test Camera** streams each readout for a few seconds at the shortest exposure, which takes about 40 s. The readouts are the full sensor in 8- and 16-bit, half height, half width, 2048×2048 in 8- and 16-bit, 1024×1024, 2×2 binning, and high-speed off. For each it lists fps, MB/s and frames dropped, then says what limits speed: rows, USB data, the port, or dropped frames.
   - **Test Save Folder...** writes 1.5 GB to a folder you pick, all the way to the disk, then deletes it.
@@ -63,8 +63,7 @@ A Kinetics run saved as `<name>` writes, beside pyrpoc's usual `<name>_meta.json
 | File | Contents |
 |---|---|
 | `<name>_frames.tif` | ImageJ stack (T, Y, X) in the camera's bit depth, with pixel size, frame interval and the run's details in Image > Show Info. Above 3.8 GB it becomes `_frames_part001.tif`, `_part002.tif`, ... |
-| `<name>_frames_frames.csv` | Each saved frame's first and last raw frame time (s) and how many raw frames were averaged |
-| `<name>_frames_camera.json` | The camera, its controls, the region and settings at the start; the results: frames kept, fps, interval mean and spread, frames lost to the buffer, dropped by the camera, late time points, and the temperature log |
+| `<name>_frames_camera.json` | The camera, its controls and cooler, the region and settings at the start; each saved frame's first and last raw frame time (s) and how many raw frames it averages, under `frame_times`; the results: frames kept, fps, interval mean and spread, frames lost to the buffer, dropped by the camera, late time points, and the temperature log |
 
 ### Trying it without the camera
 
@@ -111,7 +110,7 @@ A Kinetics run saved as `<name>` writes, beside pyrpoc's usual `<name>_meta.json
 `ruff check`, `ruff format`, `pyright` on the whole project (0 errors) and `lint-imports` (17 kept) pass. Headless tests (`QT_QPA_PLATFORM=offscreen`) on the simulated camera passed. They covered:
 - full-frame 8- and 16-bit speed;
 - interval and averaging timing;
-- Kinetics through the app: refused without a save folder; file layout; exact read-back; metadata and CSV; reload from disk; averaging to float32; stop partway with frames kept;
+- Kinetics through the app: refused without a save folder; file layout; exact read-back; metadata with frame times; reload from disk; averaging to float32; stop partway with frames kept;
 - a 200-frame full-frame run splitting into two parts, with zero lost frames and about 23 MB held;
 - the Image and Mask Editor panels on the stack;
 - Live following an exposure edit, stopping and saving its last frame;

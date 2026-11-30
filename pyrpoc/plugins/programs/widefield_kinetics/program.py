@@ -75,7 +75,7 @@ class WidefieldKinetics(Program):
         try:
             details = {"frame": asdict(frame), "plan": asdict(plan), "magnification": magnification}
             stack.note("start", {**details, **capture_details(camera, capture)})
-            save_frames(ctx, camera, capture, stack, frames)
+            save_frames(ctx, capture, stack, frames)
         finally:
             camera.stop()
             results = run_results(capture, stack)
@@ -99,9 +99,7 @@ def capture_details(camera: ZwoCamera, capture: Capture) -> dict[str, Any]:
     return {"roi": asdict(capture.roi), "buffer_frames": capture.buffers, **camera.metadata()}
 
 
-def save_frames(
-    ctx: RunContext, camera: ZwoCamera, capture: Capture, stack: CameraStackOutput, frames: int
-) -> None:
+def save_frames(ctx: RunContext, capture: Capture, stack: CameraStackOutput, frames: int) -> None:
     """Save ``frames`` frames, each the mean of the plan's group of raw frames."""
     for index in range(frames):
         group = [take_frame(ctx, capture) for _ in range(capture.plan.average)]
@@ -115,7 +113,8 @@ def save_frames(
             stack.add_frame(total / len(group), timing)
         for frame in group:
             capture.release(frame)
-        rate = camera.telemetry().fps
+        # Measured from the frames saved, so it is right from the second frame on.
+        rate = index / timing.t_first_s if timing.t_first_s > 0 else 0.0
         ctx.status(
             f"frame {index + 1}/{frames}, {rate:.1f} fps, buffer {capture.pool_used:.0%} full"
         )

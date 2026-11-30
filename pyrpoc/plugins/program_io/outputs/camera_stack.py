@@ -3,10 +3,9 @@ read back from disk rather than held in memory."""
 
 from __future__ import annotations
 
-import csv
 import json
 from collections.abc import Sequence
-from dataclasses import astuple, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +20,8 @@ from .image import ImageOutput
 
 # Under the 4 GB a classic TIFF, and so ImageJ, can open.
 MAX_PART_BYTES = 3_800_000_000
-TIMINGS_KEY = "frames"
+# The key in the camera file under which each frame's timing is kept.
+TIMINGS_KEY = "frame_times"
 DETAILS_KEY = "camera"
 PART_PREFIX = "part"
 # The longest panels go without hearing of new frames while they are still drawing an old one.
@@ -60,9 +60,9 @@ class StackLayout:
 class CameraStackOutput(ImageOutput):
     """An ``ImageOutput`` of one channel whose frames go straight to ImageJ stacks
     ``<root>_<name>.tif``, or ``_part001.tif`` on when a run passes 3.8 GB, and are read back
-    from there, so a run's length is bounded by the disk rather than RAM. Each frame's timing
-    goes to ``<root>_<name>_frames.csv`` and the camera's account of the run to
-    ``<root>_<name>_camera.json``. A run filling one must save."""
+    from there, so a run's length is bounded by the disk rather than RAM. The camera's account
+    of the run, with each frame's timing, goes to ``<root>_<name>_camera.json``. A run filling
+    one must save."""
 
     def __init__(self, *, name: str, recording: Recording, root: Path | None):
         super().__init__(name=name, recording=recording, root=root)
@@ -168,24 +168,19 @@ class CameraStackOutput(ImageOutput):
             if self.layout is None or self.root is None:
                 return
             self.close_part(self.layout)
-            self.write_timings(self.root)
             self.write_details(self.root)
         # So panels show the last frame, which pacing may have left untold.
         self.changed()
 
-    def write_timings(self, root: Path) -> None:
-        path = root.with_name(f"{root.name}_{self.name}_frames.csv")
-        with path.open("w", newline="", encoding="utf-8") as file:
-            rows = csv.writer(file)
-            rows.writerow(["frame", "t_first_s", "t_last_s", "raw_frames_averaged"])
-            for index, timing in enumerate(self.timings):
-                rows.writerow([index, *astuple(timing)])
-        self.paths[TIMINGS_KEY] = path
-
     def write_details(self, root: Path) -> None:
         path = root.with_name(f"{root.name}_{self.name}_camera.json")
         layout = self.require_layout()
-        payload = {"layout": layout.__dict__, **self.details}
+        times = {
+            "t_first_s": [round(each.t_first_s, 6) for each in self.timings],
+            "t_last_s": [round(each.t_last_s, 6) for each in self.timings],
+            "raw_frames_averaged": [each.averaged for each in self.timings],
+        }
+        payload = {"layout": layout.__dict__, **self.details, TIMINGS_KEY: times}
         path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
         self.paths[DETAILS_KEY] = path
 
@@ -229,7 +224,8 @@ class CameraStackOutput(ImageOutput):
             return output
         raw = json.loads(files[DETAILS_KEY].read_text(encoding="utf-8"))
         output.layout = StackLayout(**raw["layout"])
-        output.details = {key: value for key, value in raw.items() if key != "layout"}
+        kept = {"layout", TIMINGS_KEY}
+        output.details = {key: value for key, value in raw.items() if key not in kept}
         output.channels = (output.layout.channel,)
         parts = sorted(
             (key for key in files if key.startswith(PART_PREFIX)),
@@ -237,8 +233,13 @@ class CameraStackOutput(ImageOutput):
         )
         for key in parts:
             output.spots += frame_spots(files[key], output.layout)
-        if TIMINGS_KEY in files:
-            output.timings = read_timings(files[TIMINGS_KEY])
+        times = raw[TIMINGS_KEY]
+        output.timings = [
+            FrameTiming(*each)
+            for each in zip(
+                times["t_first_s"], times["t_last_s"], times["raw_frames_averaged"], strict=True
+            )
+        ]
         return output
 
 
@@ -260,14 +261,3 @@ def frame_spots(path: Path, layout: StackLayout) -> list[tuple[Path, int]]:
     if start is None:
         raise ValueError(f"{path.name} is not one contiguous stack")
     return [(path, start + index * layout.frame_bytes) for index in range(frames)]
-
-
-def read_timings(path: Path) -> list[FrameTiming]:
-    with path.open(newline="", encoding="utf-8") as file:
-        rows = list(csv.DictReader(file))
-    return [
-        FrameTiming(
-            float(row["t_first_s"]), float(row["t_last_s"]), int(row["raw_frames_averaged"])
-        )
-        for row in rows
-    ]
