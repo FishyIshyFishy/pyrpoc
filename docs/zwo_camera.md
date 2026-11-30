@@ -29,6 +29,22 @@ pyrpoc drives a ZWO ASI camera, such as the cooled mono ASI294MM Pro, for fast w
 
 The image viewers, the Mask Editor and any other panel that shows images work on both programs' output, live and from the Data Library.
 
+### Knowing the speed
+
+- **While a run goes:**
+  - The Acquisition status line shows the frame count, fps and how full the RAM buffer is.
+  - The camera's panel shows the same under the cooler readout: `16.1 fps, buffer 12% full`.
+- **After a Kinetics run:**
+  - The status line gives the frames saved, the rate reached, and any frames lost or late.
+  - `<name>_frames_camera.json` keeps the full results.
+- **Speed Test, in the camera's panel:**
+  - **Test Camera** streams each readout for a few seconds at the shortest exposure, which takes about 40 s. The readouts are the full sensor in 8- and 16-bit, half height, half width, 2048×2048 in 8- and 16-bit, 1024×1024, 2×2 binning, and high-speed off. For each it lists fps, MB/s and frames dropped, then says what limits speed: rows, USB data, the port, or dropped frames.
+  - **Test Save Folder...** writes 1.5 GB to a folder you pick, all the way to the disk, then deletes it.
+  - With both done, the panel says, for full-frame 8- and 16-bit, whether saving keeps up or how many seconds and frames the **RAM Buffer** lasts before frames are lost.
+  - **Stop Test** ends either test. Run the camera test while no program is using the camera.
+
+  A run's own rate cannot pass 1 / exposure, so with long exposures the exposure, not the table, sets the rate.
+
 ### Getting the most speed
 
 | What limits frames per second | What to do |
@@ -64,7 +80,8 @@ A Kinetics run saved as `<name>` writes, beside pyrpoc's usual `<name>_meta.json
 | `plugins/devices/zwo_camera/settings.py` | `FrameSettings`, `fit_roi` (centred, trimmed to the sensor and to multiples of 8x2), read timeout and watchdog |
 | `plugins/devices/zwo_camera/capture.py` | `Plan` (interval, average, groups, auto gain) and `Capture`: the buffer pool, keep-or-skip per frame, overrun and late counts, `take`/`newest`/`release` for the program |
 | `plugins/devices/zwo_camera/session.py` | `ZwoSession`: the one thread that calls the SDK. Commands run between frames; it also does streaming, the watchdog, telemetry every 1 s (2 s while capturing), auto gain and warm-up |
-| `plugins/devices/zwo_camera/device.py`, `panel.py` | `ZwoCamera` (session device) and its panel |
+| `plugins/devices/zwo_camera/speedtest.py` | The speed test (Qt-free): readouts tried at minimum exposure, the folder write test (timed through `fsync`), and the advice drawn from both and the RAM buffer. Ported from the standalone app's `speedtest.py` |
+| `plugins/devices/zwo_camera/device.py`, `panel.py` | `ZwoCamera` (session device) and its panel. The panel's `SpeedTestSection` runs a test on its own thread through `SpeedTestRunner`, whose signals carry results to the GUI thread |
 | `plugins/devices/simulated/zwo_camera.py` | `SimulatedBackend` and `SimulatedZwoCamera`, registered only with `--simulated` |
 | `plugins/program_io/inputs/widefield.py` | The `WIDEFIELD_*` program inputs. `NUM_FRAMES` is shared with the other programs |
 | `plugins/program_io/outputs/camera_stack.py` | `CameraStackOutput(ImageOutput)`, type `camera_stack` |
@@ -108,6 +125,7 @@ A Kinetics run saved as `<name>` writes, beside pyrpoc's usual `<name>_meta.json
 - **Hardware test first.** Connect, run Live, then a short Kinetics run at full frame in 8- and 16-bit. Compare the fps with the standalone app.
 - `ProgramOutput.nbytes` is "memory held", so a stack reports one frame, not its size on disk. The Data Library's size column therefore shows a small number for these recordings.
 - `ReadPacer` sits in the two new outputs only. Coalescing refreshes in `MainWindow.on_output_changed` would help every fast output, but it is an engine change and is left to you.
+- The camera speed test does not claim the device the way a run does. A program started during it is refused by the camera ("already capturing") and fails with that message. The panel is disabled while a run holds the camera.
 - Closing pyrpoc switches the cooler off without a warm-up, because the app's exit has no place to wait. The standalone app offered a warm-up on quit.
 - Each program declares the inputs it reads, so `frame_settings` reads only the frame inputs. Kinetics also reads interval, average and magnification; Live reads auto gain.
 - Not ported:

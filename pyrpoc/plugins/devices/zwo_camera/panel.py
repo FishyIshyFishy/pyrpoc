@@ -1,12 +1,25 @@
-"""The ZWO camera's panel: its configuration, connect, what camera it is, and watch and steer the
-cooler, with a gradual warm-up before it goes off."""
+"""The ZWO camera's panel: its configuration, connect, what camera it is, watch and steer the
+cooler, with a gradual warm-up before it goes off, and test how fast the camera and the save
+folder go."""
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
+from pathlib import Path
 
-from PyQt6.QtCore import QTimer
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtCore import QObject, QTimer, pyqtSignal
+from PyQt6.QtWidgets import (
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
 from pyrpoc.utils.widgets.device_panel import DeviceLink, DevicePanel, device_panel_registry
 from pyrpoc.utils.widgets.param_form import ConfigValues, ParamForm, config_form_section
@@ -14,8 +27,16 @@ from pyrpoc.utils.widgets.param_form import ConfigValues, ParamForm, config_form
 from .device import ZwoCamera
 from .sdk import ZwoError, trigger_summary
 from .session import WARM_UP_MARGIN_C, WARM_UP_TARGET_C, Telemetry
+from .speedtest import (
+    SpeedResult,
+    SpeedTestStopped,
+    camera_advice,
+    disk_advice,
+    disk_speed,
+)
 
 POLL_MS = 1000
+SPEED_COLUMNS = ("Test", "Region", "Bits", "fps", "MB/s", "Dropped")
 
 
 @device_panel_registry.register("zwo_camera")
@@ -43,6 +64,8 @@ class ZwoCameraPanel(DevicePanel):
         layout.addWidget(self.camera_label)
         self.cooling_section = self.build_cooling_section()
         layout.addWidget(self.cooling_section)
+        self.speed_section = SpeedTestSection(device, self)
+        layout.addWidget(self.speed_section)
         layout.addStretch(1)
 
         self.show_session_status()
@@ -120,6 +143,7 @@ class ZwoCameraPanel(DevicePanel):
         connected = self.device.session_open
         self.connect_btn.setText("Disconnect" if connected else "Connect")
         self.cooling_section.setEnabled(connected and self.device.info.cooled)
+        self.speed_section.set_running(self.speed_section.runner is not None)
         if connected:
             self.poll.start()
             self.show_telemetry()
@@ -191,4 +215,137 @@ def describe_telemetry(reading: Telemetry) -> str:
         parts.append(f"gain {reading.gain}")
     if reading.fps:
         parts.append(f"{reading.fps:.1f} fps")
+    if reading.buffer_used is not None:
+        parts.append(f"buffer {reading.buffer_used:.0%} full")
     return ", ".join(parts)
+
+
+class SpeedTestRunner(QObject):
+    """One speed test on a thread of its own, reporting each result and its end on the GUI
+    thread."""
+
+    # Emitted on the test's thread and queued to the panel, which alone touches widgets.
+    result = pyqtSignal(object)
+    ended = pyqtSignal(str)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.stopped = threading.Event()
+
+    def start(self, work: Callable[[], object]) -> None:
+        threading.Thread(target=self.run, args=(work,), name="zwo-speed-test", daemon=True).start()
+
+    def run(self, work: Callable[[], object]) -> None:
+        # The camera and the disk are boundaries: a failure ends the test with its reason.
+        try:
+            work()
+        except SpeedTestStopped:
+            self.ended.emit("Stopped.")
+            return
+        except (ZwoError, OSError) as exc:
+            self.ended.emit(f"Test failed: {exc}")
+            return
+        self.ended.emit("")
+
+
+class SpeedTestSection(QWidget):
+    """Test the camera's frame rate in several readouts and the save folder's write speed, and
+    say what they mean for a run with this RAM buffer."""
+
+    def __init__(self, device: ZwoCamera, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.device = device
+        self.runner: SpeedTestRunner | None = None
+        self.results: list[SpeedResult] = []
+        self.disk_mb_per_s: float | None = None
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 8, 0, 0)
+        layout.addWidget(QLabel("<b>Speed Test</b>", self))
+        layout.addLayout(self.build_buttons())
+        self.table = QTableWidget(0, len(SPEED_COLUMNS), self)
+        self.table.setHorizontalHeaderLabels(SPEED_COLUMNS)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        layout.addWidget(self.table)
+        self.advice = QLabel(
+            "Test Camera measures the fastest frame rate of each readout at the shortest "
+            "exposure, in about 30 s. Test Save Folder measures how fast a folder writes.",
+            self,
+        )
+        self.advice.setWordWrap(True)
+        layout.addWidget(self.advice)
+
+    def build_buttons(self) -> QHBoxLayout:
+        row = QHBoxLayout()
+        self.camera_btn = QPushButton("Test Camera", self)
+        self.camera_btn.setToolTip("Stream each readout for a few seconds; no run may be using it")
+        self.camera_btn.clicked.connect(self.on_test_camera)
+        self.disk_btn = QPushButton("Test Save Folder...", self)
+        self.disk_btn.setToolTip("Write 1.5 GB to a folder you pick, then delete it")
+        self.disk_btn.clicked.connect(self.on_test_disk)
+        self.stop_btn = QPushButton("Stop Test", self)
+        self.stop_btn.clicked.connect(self.on_stop)
+        for button in (self.camera_btn, self.disk_btn, self.stop_btn):
+            row.addWidget(button)
+        self.set_running(False)
+        return row
+
+    def on_test_camera(self) -> None:
+        self.results = []
+        self.table.setRowCount(0)
+        runner = self.begin("Testing the camera...")
+        runner.start(lambda: self.device.speed_test(runner.stopped, runner.result.emit))
+
+    def on_test_disk(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, "Folder to Test")
+        if not folder:
+            return
+        runner = self.begin(f"Writing 1.5 GB to {folder}...")
+
+        def work() -> None:
+            self.disk_mb_per_s = disk_speed(Path(folder), runner.stopped)
+
+        runner.start(work)
+
+    def begin(self, text: str) -> SpeedTestRunner:
+        runner = SpeedTestRunner()
+        runner.result.connect(self.add_result)
+        runner.ended.connect(self.on_ended)
+        self.runner = runner
+        self.set_running(True)
+        self.advice.setText(text)
+        return runner
+
+    def on_stop(self) -> None:
+        if self.runner is not None:
+            self.runner.stopped.set()
+
+    def set_running(self, running: bool) -> None:
+        self.camera_btn.setEnabled(not running and self.device.session_open)
+        self.disk_btn.setEnabled(not running)
+        self.stop_btn.setEnabled(running)
+
+    def add_result(self, result: SpeedResult) -> None:
+        self.results.append(result)
+        row = self.table.rowCount()
+        self.table.insertRow(row)
+        binning = f" bin{result.bins}" if result.bins > 1 else ""
+        cells = (
+            result.label,
+            f"{result.width}x{result.height}{binning}",
+            str(result.bits),
+            f"{result.fps:.1f}",
+            f"{result.mb_per_s:.0f}",
+            str(result.dropped),
+        )
+        for column, text in enumerate(cells):
+            self.table.setItem(row, column, QTableWidgetItem(text))
+        self.table.resizeColumnsToContents()
+
+    def on_ended(self, failure: str) -> None:
+        self.runner = None
+        self.set_running(False)
+        lines = [failure] if failure else []
+        lines += camera_advice(self.results)
+        if self.disk_mb_per_s is not None:
+            lines += disk_advice(self.disk_mb_per_s, self.results, self.device.config.buffer_gb)
+        self.advice.setText("\n".join(lines) or "Done: the camera reached the USB3 limit.")

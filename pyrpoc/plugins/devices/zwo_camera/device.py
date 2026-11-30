@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+import threading
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -18,6 +20,7 @@ from .capture import Capture, Plan
 from .sdk import AsiCamera, Backend, CameraInfo, ZwoError, find_camera, load_sdk, trigger_summary
 from .session import Telemetry, ZwoSession
 from .settings import FrameSettings
+from .speedtest import SpeedResult, run_camera_test
 
 GIB = 1 << 30
 
@@ -126,6 +129,14 @@ class ZwoCamera(Device):
     def stop(self) -> None:
         if self.session is not None:
             self.session.stop()
+
+    def speed_test(
+        self, stopped: threading.Event, on_result: Callable[[SpeedResult], None]
+    ) -> list[SpeedResult]:
+        """Measure the frame rate of several readouts, as ``speedtest`` describes."""
+        return run_camera_test(
+            self.require_session(), self.config.bandwidth_pct, stopped, on_result
+        )
 
     def apply_target_temperature(self) -> None:
         session = self.require_session()

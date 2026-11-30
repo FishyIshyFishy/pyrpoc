@@ -44,7 +44,8 @@ WARM_UP_MARGIN_C = 3.0
 @dataclass(frozen=True)
 class Telemetry:
     """What the camera last reported: the sensor temperature, the cooler, the gain, the frame
-    rate, a warm-up's set point while one runs, and the last fault."""
+    rate, how full a running capture's buffer is (0 to 1), a warm-up's set point while one
+    runs, and the last fault."""
 
     temperature_c: float | None
     cooler_power_pct: int | None
@@ -52,11 +53,12 @@ class Telemetry:
     target_c: int | None
     gain: int | None
     fps: float
+    buffer_used: float | None
     warming_to_c: float | None
     fault: str
 
 
-NO_TELEMETRY = Telemetry(None, None, False, None, None, 0.0, None, "")
+NO_TELEMETRY = Telemetry(None, None, False, None, None, 0.0, None, None, "")
 
 
 @dataclass
@@ -289,7 +291,7 @@ class ZwoSession:
         try:
             self.telemetry = self.read_telemetry(now)
         except ZwoError as exc:
-            self.telemetry = Telemetry(None, None, False, None, None, 0.0, None, str(exc))
+            self.telemetry = Telemetry(None, None, False, None, None, 0.0, None, None, str(exc))
 
     def read_telemetry(self, now: float) -> Telemetry:
         backend, controls = self.backend, self.backend.controls
@@ -307,6 +309,7 @@ class ZwoSession:
             target_c=backend.get("TargetTemp") if "TargetTemp" in controls else None,
             gain=backend.get("Gain"),
             fps=self.fps,
+            buffer_used=None if capture is None else capture.pool_used,
             warming_to_c=None if self.warm_up is None else self.warm_up.setpoint_c,
             fault="",
         )
