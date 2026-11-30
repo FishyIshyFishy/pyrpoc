@@ -1,4 +1,5 @@
-"""The Simulated Dish's panel: its settings, and where its stage is and moves to."""
+"""The Simulated Dish's panel: its settings, and where its stage is and moves to; and the
+Simulated ZWO Camera's, which is the real camera's."""
 
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from pyrpoc.plugins.devices.zwo_camera.panel import ZwoCameraPanel
 from pyrpoc.utils.widgets.device_panel import DeviceLink, DevicePanel, device_panel_registry
 from pyrpoc.utils.widgets.param_form import ConfigValues, ParamForm, config_form_section
 
@@ -96,3 +98,9 @@ class SimulatedDishPanel(DevicePanel):
 
     def on_stop(self) -> None:
         self.device.stop_smoothly()
+
+
+# A panel is registered by its device's key, so the simulated camera needs a class of its own.
+@device_panel_registry.register("simulated_zwo_camera")
+class SimulatedZwoCameraPanel(ZwoCameraPanel):
+    pass
