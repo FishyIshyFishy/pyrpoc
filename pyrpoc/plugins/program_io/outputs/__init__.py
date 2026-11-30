@@ -12,11 +12,13 @@ from .calibration_log import (
     FeatureFound,
     StageMoved,
 )
+from .camera_stack import CameraStackOutput, FrameTiming, StackLayout
 from .focus_stack import FocusResult, FocusStackOutput, FocusStep
 from .galvo_calibration import CalibrationPoint, GalvoCalibration, GalvoCalibrationOutput
 from .histogram import HistogramOutput
 from .hyperspectral import HyperspectralOutput
 from .image import ImageOutput
+from .latest_frame import LatestFrameOutput
 from .log import LogEvent, LogOutput, event_from_dict, event_to_dict
 from .loop_events import (
     LOOP_EVENTS,
@@ -79,6 +81,10 @@ __all__ = [
     "AxisMeasured",
     "AxisPrecision",
     "AxisMeasuring",
+    "CameraStackOutput",
+    "FrameTiming",
+    "LatestFrameOutput",
+    "StackLayout",
     "CalibrationEvent",
     "CalibrationLogOutput",
     "FeatureFound",

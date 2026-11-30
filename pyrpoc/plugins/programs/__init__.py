@@ -21,6 +21,8 @@ from .raman.program import Raman
 from .roi_spectral_series.program import RoiSpectralSeries
 from .split_confocal.program import SplitConfocal
 from .survey.program import Survey
+from .widefield_kinetics.program import WidefieldKinetics
+from .widefield_live.program import WidefieldLive
 
 __all__ = [
     "program_registry",
@@ -38,4 +40,6 @@ __all__ = [
     "GalvoCalibrationProgram",
     "Survey",
     "LongitudinalMonitor",
+    "WidefieldKinetics",
+    "WidefieldLive",
 ]

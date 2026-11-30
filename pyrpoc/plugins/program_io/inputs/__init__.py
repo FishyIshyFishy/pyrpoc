@@ -65,6 +65,19 @@ from .values.mask_line import MaskLine, lines_for
 from .values.pixel_pick import PickField, PixelPick
 from .values.point import Point, PointField
 from .values.units import UnitsField
+from .widefield import (
+    WIDEFIELD_AUTO_GAIN,
+    WIDEFIELD_AVERAGE,
+    WIDEFIELD_BINNING,
+    WIDEFIELD_BIT_DEPTH,
+    WIDEFIELD_EXPOSURE_MS,
+    WIDEFIELD_GAIN,
+    WIDEFIELD_HEIGHT,
+    WIDEFIELD_HIGH_SPEED,
+    WIDEFIELD_INTERVAL_S,
+    WIDEFIELD_MAGNIFICATION,
+    WIDEFIELD_WIDTH,
+)
 
 __all__ = [
     "AI_CHANNELS",
@@ -117,6 +130,17 @@ __all__ = [
     "TREATMENT_LINE",
     "TREATMENT_PORT",
     "UNITS",
+    "WIDEFIELD_AUTO_GAIN",
+    "WIDEFIELD_AVERAGE",
+    "WIDEFIELD_BINNING",
+    "WIDEFIELD_BIT_DEPTH",
+    "WIDEFIELD_EXPOSURE_MS",
+    "WIDEFIELD_GAIN",
+    "WIDEFIELD_HEIGHT",
+    "WIDEFIELD_HIGH_SPEED",
+    "WIDEFIELD_INTERVAL_S",
+    "WIDEFIELD_MAGNIFICATION",
+    "WIDEFIELD_WIDTH",
     "X_PIXELS",
     "X_TILES",
     "Y_PIXELS",
