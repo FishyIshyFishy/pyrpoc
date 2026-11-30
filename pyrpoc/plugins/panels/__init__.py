@@ -12,6 +12,7 @@ from .mosaic.panel import MosaicPanel
 from .multisite.panel import MultisitePanel
 from .overlay.panel import OverlayPanel
 from .spectrum.panel import SpectrumPanel
+from .z_profile.panel import ZProfilePanel
 
 __all__ = [
     "data_panel_registry",
@@ -22,4 +23,5 @@ __all__ = [
     "MultisitePanel",
     "OverlayPanel",
     "SpectrumPanel",
+    "ZProfilePanel",
 ]

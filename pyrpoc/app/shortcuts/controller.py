@@ -19,7 +19,7 @@ from .commands import COMMANDS
 from .dialog import ShortcutsDialog
 from .guide import ShortcutsGuide
 from .keymap import load_keymap, save_keymap
-from .windows import cycle_mask_editors, toggle_dock
+from .windows import cycle_mask_editors, toggle_dock, toggle_z_profiles
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +52,7 @@ class Shortcuts(QObject):
             "show_devices": lambda: toggle_dock(docks[DockKey.DEVICES]),
             "show_data_library": lambda: toggle_dock(docks[DockKey.DATA]),
             "mask_editor": lambda: cycle_mask_editors(window),
+            "z_profiles": lambda: toggle_z_profiles(window),
             "save_checkpoint": self.save_checkpoint,
             "revert_checkpoint": self.revert_checkpoint,
         }

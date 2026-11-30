@@ -50,6 +50,13 @@ COMMANDS = (
         "F5",
     ),
     Command(
+        "z_profiles",
+        "Z-axis Profiles",
+        "Opens a Z-axis Profile if there is none. Otherwise shows all of them together, or hides "
+        "them all when they are already showing. Hiding keeps each window and its regions.",
+        "F6",
+    ),
+    Command(
         "save_checkpoint",
         "Save Checkpoint",
         "Replaces the checkpoint with the acquisition settings as they are now.",
