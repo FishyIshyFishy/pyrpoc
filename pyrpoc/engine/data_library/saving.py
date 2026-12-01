@@ -107,11 +107,13 @@ class RecordingSaver:
 
 def save_finished(recording: Recording, root: Path) -> None:
     """Write a finished recording that was never saved beside the stem ``root``, as if its run
-    had saved it: every output's files, then the metadata, then its note."""
+    had saved it: every output's files, closed as its run would have closed them, then the
+    metadata, then its note."""
     saver = RecordingSaver(recording, root)
     saver.meta_path.parent.mkdir(parents=True, exist_ok=True)
     for program_output in recording.outputs.values():
         program_output.save_to(root)
+        program_output.close()
     # A run not saved logged no edits and kept no sidecar inputs, so neither can be written now.
     saver.edits_path.write_text("", encoding="utf-8")
     recording.name = root.name

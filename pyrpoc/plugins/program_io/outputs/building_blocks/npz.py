@@ -29,10 +29,9 @@ class NpzStack(ArrayStack):
         super().close()
 
     def save_to(self, root: Path) -> None:
+        # Written when closed, as a run saving it from the start would have.
         with self.lock:
             self.root = root
-            if len(self.store):
-                self.write_file(root)
 
     def write_file(self, root: Path) -> None:
         path = root.with_name(f"{root.name}_{self.name}.npz")

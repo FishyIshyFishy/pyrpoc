@@ -1,5 +1,5 @@
 """``SavedPages``: a stack's arrays kept as TIFF pages and read back one array at a time, and
-``ChannelPages``, which adds to a TIFF per channel."""
+``ChannelPages``, which writes a TIFF per channel."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from pyrpoc.utils.file_formats.tiff import Page, append_pages, index_pages, read_array
+from pyrpoc.utils.file_formats.tiff import Page, PageWriter, index_pages, read_array
 
 
 class SavedPages:
@@ -20,6 +20,9 @@ class SavedPages:
     def append(self, array: np.ndarray) -> None:
         del array
         raise ValueError("a recording read back from its files is finished")
+
+    def close(self) -> None:
+        """Nothing is open: every page was already written."""
 
     def __len__(self) -> int:
         return len(self.pages)
@@ -34,14 +37,21 @@ class SavedPages:
 
 
 class ChannelPages(SavedPages):
-    """Arrays added as a page onto each channel's file of ``files``."""
+    """Arrays added as a page onto each channel's new file of ``files``, which stay open until
+    the store is closed."""
 
     def __init__(self, files: dict[str, Path]):
         super().__init__([])
         self.files = files
+        self.writers = [PageWriter(path) for path in files.values()]
 
     def append(self, array: np.ndarray) -> None:
-        self.pages.append(append_pages(self.files, array))
+        planes = zip(self.writers, array, strict=True)
+        self.pages.append(tuple(writer.add(plane) for writer, plane in planes))
+
+    def close(self) -> None:
+        for writer in self.writers:
+            writer.close()
 
 
 def pages_of_channels(files: dict[str, Path]) -> SavedPages:

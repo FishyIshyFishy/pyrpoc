@@ -22,6 +22,10 @@ class ArrayStore(Protocol):
 
     def __getitem__(self, index: int) -> np.ndarray: ...
 
+    def close(self) -> None:
+        """Finish it: nothing more will be added."""
+        ...
+
     @property
     def nbytes(self) -> int:
         """Memory held, in bytes."""
@@ -45,6 +49,9 @@ class HeldArrays:
 
     def __getitem__(self, index: int) -> np.ndarray:
         return self.arrays[index]
+
+    def close(self) -> None:
+        """Nothing is open in memory."""
 
     @property
     def nbytes(self) -> int:
@@ -84,6 +91,10 @@ class ArrayStack(ProgramOutput):
                     self.store = self.store_in(self.root)
             self.store.append(stored(array))
         self.changed()
+
+    def close(self) -> None:
+        with self.lock:
+            self.store.close()
 
     def store_in(self, root: Path) -> ArrayStore:
         """A new, empty store of this type's files beside ``root``."""

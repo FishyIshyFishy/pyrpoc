@@ -90,6 +90,8 @@ class MosaicOutput(ImageOutput):
             if self.root is not None:
                 self.overview_store = self.overview_in(self.root)
             self.overview_store.append(stored(overview))
+            # Its only array, so its files are finished at once.
+            self.overview_store.close()
             self.placement = placement
             self.write_grid()
         self.changed()
@@ -132,6 +134,7 @@ class MosaicOutput(ImageOutput):
             if self.placement is not None:
                 saved = self.overview_in(root)
                 saved.append(self.overview_store[0])
+                saved.close()
                 self.overview_store = saved
 
     def overview_in(self, root: Path) -> ChannelPages:

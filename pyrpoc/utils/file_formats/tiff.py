@@ -1,4 +1,4 @@
-"""TIFFs of uncompressed pages, appended one at a time, and each page's pixels read back alone by
+"""TIFFs of uncompressed pages, added one at a time, and each page's pixels read back alone by
 where they lie in the file."""
 
 from __future__ import annotations
@@ -24,24 +24,35 @@ class Page:
 
 
 def channel_paths(root: Path, channels: Sequence[str]) -> dict[str, Path]:
-    """``<root>_<channel>.tiff`` for each channel, emptied."""
-    paths = {label: root.with_name(f"{root.name}_{label}.tiff") for label in channels}
-    for path in paths.values():
-        path.unlink(missing_ok=True)
-    return paths
+    """``<root>_<channel>.tiff`` for each channel."""
+    return {label: root.with_name(f"{root.name}_{label}.tiff") for label in channels}
 
 
-def append_pages(paths: dict[str, Path], array: np.ndarray) -> tuple[Page, ...]:
-    """One page per channel of a ``(C, H, W)`` array, onto that channel's file."""
-    pages = []
-    for path, plane in zip(paths.values(), array, strict=True):
-        with tifffile.TiffWriter(str(path), append=True) as writer:
-            pages.append(written(writer, path, plane))
-    return tuple(pages)
+class PageWriter:
+    """A new TIFF at ``path``, replacing any there, held open while pages are added to it.
+    Each page is on disk before ``add`` returns, so the file can be read as it grows."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        # Opened here rather than by tifffile, so each page can be flushed for readers.
+        self.handle = path.open("w+b")
+        # Held open: a writer opened again for each page must walk every page already in the
+        # file to find where the next one goes.
+        self.writer = tifffile.TiffWriter(self.handle)
+
+    def add(self, plane: np.ndarray) -> Page:
+        page = written(self.writer, self.path, plane)
+        self.handle.flush()
+        return page
+
+    def close(self) -> None:
+        self.writer.close()
+        self.handle.close()
 
 
 def append_planes(path: Path, array: np.ndarray) -> tuple[Page, ...]:
-    """Every channel of a ``(C, H, W)`` array as its own page, in order, onto one file."""
+    """Every channel of a ``(C, H, W)`` array as its own page, in order, onto the end of one
+    file that may already hold pages."""
     with tifffile.TiffWriter(str(path), append=True) as writer:
         return tuple(written(writer, path, plane) for plane in array)
 
