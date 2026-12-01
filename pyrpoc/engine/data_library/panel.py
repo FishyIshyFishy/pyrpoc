@@ -146,12 +146,16 @@ class DataLibraryPanel(Panel):
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         self.total_label = QLabel("", self)
-        self.total_label.setToolTip("Memory held by every open entry, against the library's limit.")
+        self.total_label.setToolTip(
+            "Memory held by recordings that are not saved, against the library's limit. A "
+            "saved recording keeps its data in its files, however large."
+        )
         row.addWidget(self.total_label)
-        self.auto_purge_check = QCheckBox("Auto-purge oldest", self)
+        self.auto_purge_check = QCheckBox("Auto-purge oldest unsaved", self)
         self.auto_purge_check.setToolTip(
-            "Over the limit, close the oldest finished entries until back under it. "
-            "Entries still recording and masks you drew are never closed."
+            "Over the limit, close the oldest finished recordings that are not saved until "
+            "back under it, which discards them. Saved recordings, ones still recording and "
+            "masks you drew are never closed."
         )
         self.auto_purge_check.setChecked(self.library.auto_purge)
         self.auto_purge_check.toggled.connect(self.library.set_auto_purge)
@@ -166,8 +170,8 @@ class DataLibraryPanel(Panel):
         row.addWidget(open_btn)
         self.close_btn = QPushButton("Close", self)
         self.close_btn.setToolTip(
-            "Drop the selection from memory: its recording, or a whole folder. "
-            "Files already saved stay on disk."
+            "Close the selection: its recording, or a whole folder. Files already saved "
+            "stay on disk; a recording that was not saved is gone."
         )
         self.close_btn.clicked.connect(self.close_selected)
         row.addWidget(self.close_btn)
@@ -311,7 +315,7 @@ class DataLibraryPanel(Panel):
     def refresh_total(self) -> None:
         library = self.library
         self.total_label.setText(
-            f"{format_size(library.nbytes)} of {format_size(library.limit_bytes)}"
+            f"Unsaved: {format_size(library.nbytes)} of {format_size(library.limit_bytes)}"
         )
         # The accent, so the warning follows the theme like everything else.
         warning = "color: palette(highlight); font-weight: bold;"

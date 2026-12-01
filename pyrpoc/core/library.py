@@ -14,7 +14,7 @@ class Library(Protocol):
     def add(self, recording: Recording) -> None: ...
 
     def close(self, recording: Recording) -> None:
-        """Drop it from memory; files already saved stay on disk."""
+        """Stop holding it open; files already saved stay on disk."""
         ...
 
     def recordings(self) -> list[Recording]:

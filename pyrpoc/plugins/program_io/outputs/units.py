@@ -3,17 +3,17 @@ knows it, and ``UnitsOutput``, every unit a loop has had."""
 
 from __future__ import annotations
 
-import json
 import uuid
 from dataclasses import dataclass, replace
-from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from pyrpoc.core.program_input import ParameterError
-from pyrpoc.core.program_output import ProgramOutput, program_output_registry
+from pyrpoc.core.program_output import program_output_registry
 from pyrpoc.core.recording import Recording
+
+from .building_blocks.facts import FactsOutput
 
 Outline = tuple[tuple[float, float], ...]
 
@@ -127,50 +127,22 @@ class UnitRecord:
 
 
 @program_output_registry.register("units")
-class UnitsOutput(ProgramOutput):
-    """Every unit a loop has had, those that left included, saved whole as
-    ``<root>_<name>.json`` whenever one joins, is edited, leaves, or is paused or resumed."""
+class UnitsOutput(FactsOutput):
+    """Every unit a loop has had, those that left included, kept whole whenever one joins, is
+    edited, leaves, or is paused or resumed."""
 
-    def __init__(self, *, name: str, recording: Recording, root: Path | None):
-        super().__init__(name=name, recording=recording, root=root)
+    def __init__(self, *, name: str, recording: Recording):
+        super().__init__(name=name, recording=recording)
         self.records: tuple[UnitRecord, ...] = ()
-        self.nbytes_saved = 0
 
     def keep(self, records: tuple[UnitRecord, ...]) -> None:
-        text = units_text(records)
         with self.lock:
             self.records = records
-            self.nbytes_saved = len(text)
-            if self.root is not None:
-                self.write_file(self.root, text)
+            self.keep_facts()
         self.changed()
 
-    def save_to(self, root: Path) -> None:
-        with self.lock:
-            self.root = root
-            # Set once the loop kept its units; a run that never did wrote no file.
-            if self.nbytes_saved:
-                self.write_file(root, units_text(self.records))
+    def facts(self) -> dict[str, Any]:
+        return {"units": [record.to_dict() for record in self.records]}
 
-    def write_file(self, root: Path, text: str) -> None:
-        path = root.with_name(f"{root.name}_{self.name}.json")
-        path.write_text(text, encoding="utf-8")
-        self.paths = {self.name: path}
-
-    @property
-    def nbytes(self) -> int:
-        return self.nbytes_saved
-
-    @classmethod
-    def load(cls, *, name: str, recording: Recording, files: dict[str, Path]) -> UnitsOutput:
-        output = cls(name=name, recording=recording, root=None)
-        if files:
-            (path,) = files.values()
-            raw: Any = json.loads(path.read_text(encoding="utf-8"))
-            output.records = tuple(UnitRecord.from_dict(each) for each in raw["units"])
-            output.nbytes_saved = path.stat().st_size
-        return output
-
-
-def units_text(records: tuple[UnitRecord, ...]) -> str:
-    return json.dumps({"units": [record.to_dict() for record in records]}, indent=2)
+    def take(self, facts: dict[str, Any]) -> None:
+        self.records = tuple(UnitRecord.from_dict(each) for each in facts["units"])

@@ -47,8 +47,9 @@ class Start:
 
 class Preflight:
     """One start, judged whole: its devices are there and free, it has somewhere to save, its
-    input values are valid, every earlier output it reads is in the folder, the library has room,
-    and the program's own ``preflight`` is satisfied. Every need is listed at once."""
+    input values are valid, every earlier output it reads is in the folder, memory has room for
+    it if it is not saved, and the program's own ``preflight`` is satisfied. Every need is
+    listed at once."""
 
     def __init__(self, start: Start, held: Collection[Device], library: LibraryStore):
         self.start = start
@@ -115,9 +116,13 @@ class Preflight:
         return needs
 
     def room(self) -> list[str]:
-        if not self.library.full:
+        # A saved run keeps its data in its files, so only one that is not saved needs room.
+        if self.start.save.enabled or not self.library.full:
             return []
-        return ["room in the data library (close recordings there, or turn on auto-purge)"]
+        return [
+            "room in memory, or saving turned on (close unsaved recordings in the data "
+            "library, or turn on auto-purge there)"
+        ]
 
     @property
     def folder(self) -> Path | None:

@@ -4,12 +4,12 @@ measured from."""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from pathlib import Path
+from typing import Any
 
 from pyrpoc.core.program_output import program_output_registry
 from pyrpoc.core.recording import Recording
 
-from .building_blocks.json_file import JsonFile
+from .building_blocks.facts import FactsOutput
 
 
 @dataclass(frozen=True)
@@ -36,17 +36,17 @@ class GalvoCalibration:
 
 
 @program_output_registry.register("galvo_calibration")
-class GalvoCalibrationOutput(JsonFile):
-    """One calibration, saved as ``<root>_<name>.json`` once it is measured."""
+class GalvoCalibrationOutput(FactsOutput):
+    """One calibration, kept once it is measured."""
 
-    def __init__(self, *, name: str, recording: Recording, root: Path | None):
-        super().__init__(name=name, recording=recording, root=root)
+    def __init__(self, *, name: str, recording: Recording):
+        super().__init__(name=name, recording=recording)
         self.calibration: GalvoCalibration | None = None
 
     def set(self, calibration: GalvoCalibration) -> None:
         with self.lock:
             self.calibration = calibration
-            self.save(asdict(calibration))
+            self.keep_facts()
         self.changed()
 
     def measured(self) -> GalvoCalibration:
@@ -55,16 +55,19 @@ class GalvoCalibrationOutput(JsonFile):
             raise ValueError(f"{self.name} holds no calibration: its run did not finish")
         return self.calibration
 
-    def take(self, raw: dict) -> None:
+    def facts(self) -> dict[str, Any]:
+        return asdict(self.measured())
+
+    def take(self, facts: dict[str, Any]) -> None:
         points = tuple(
             CalibrationPoint(str(p["axis"]), float(p["move_um"]), float(p["shift_volts"]))
-            for p in raw["points"]
+            for p in facts["points"]
         )
         self.calibration = GalvoCalibration(
-            float(raw["um_per_volt_x"]),
-            float(raw["um_per_volt_y"]),
-            float(raw["residual_um_x"]),
-            float(raw["residual_um_y"]),
-            str(raw["channel"]),
+            float(facts["um_per_volt_x"]),
+            float(facts["um_per_volt_y"]),
+            float(facts["residual_um_x"]),
+            float(facts["residual_um_y"]),
+            str(facts["channel"]),
             points,
         )

@@ -4,6 +4,7 @@ a region."""
 
 from __future__ import annotations
 
+import numpy as np
 from PyQt6.QtCore import QEvent, QPoint, QRect, Qt, pyqtSignal
 from PyQt6.QtGui import (
     QColor,
@@ -84,6 +85,11 @@ class MosaicCanvas(QGraphicsView):
             self.sketch.field_um = mosaic.field_um
         if was_empty and self.tiles.laid:
             self.fit_all()
+
+    def newest_planes(self) -> np.ndarray:
+        """The ``(C, H, W)`` planes laid last: the overview once there is one, else the newest
+        tile."""
+        return self.tiles.laid[-1][1]
 
     def recolour(self, colour: Colouring) -> None:
         self.tiles.recolour(colour)

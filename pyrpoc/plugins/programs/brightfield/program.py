@@ -20,11 +20,11 @@ from ..building_blocks.runners import Continuous, Single
 
 
 def to_grey(frame: np.ndarray) -> np.ndarray:
-    """An ``(H, W, 3)`` colour frame as a one-channel ``(1, H, W)`` image."""
-    # An unweighted mean, so the SDK's channel order (BGR or RGB) cannot skew it. TODO: make
-    # colour readout configurable, adding the three planes as R/G/B channels of the image once
-    # the SDK's channel order is checked.
-    return frame.mean(axis=2, dtype=np.float32)[None]
+    """An ``(H, W, 3)`` colour frame as a one-channel ``(1, H, W)`` image of R + G + B."""
+    # An unweighted sum, so the SDK's channel order (BGR or RGB) cannot skew it, and exact in
+    # 16 bits at half float32's size. TODO: make colour readout configurable, adding the three
+    # planes as R/G/B channels of the image once the SDK's channel order is checked.
+    return frame.sum(axis=2, dtype=np.uint16)[None]
 
 
 @program_registry.register("brightfield")

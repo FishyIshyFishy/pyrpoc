@@ -134,9 +134,14 @@ class LoopFeed:
         frames = None if self.log is None else output_of(self.log.recording, UnitFramesOutput)
         if frames is None:
             return
-        for planes, tag in frames.since(self.frames_read):
-            self.frames_read += 1
-            self.frames[tag.unit] = UnitFrame(planes, tag, self.survey.um_per_px, self.frames_read)
+        tags = frames.tags_since(self.frames_read)
+        # Only each unit's newest frame is shown, so only those are read from the output.
+        newest = {tag.unit: index for index, tag in enumerate(tags, start=self.frames_read)}
+        for index in newest.values():
+            tag = tags[index - self.frames_read]
+            planes = frames[index]
+            self.frames[tag.unit] = UnitFrame(planes, tag, self.survey.um_per_px, index + 1)
+        self.frames_read += len(tags)
 
     def snapshot(self, wall_s: float) -> Snapshot:
         view = self.view

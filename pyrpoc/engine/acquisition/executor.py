@@ -15,7 +15,10 @@ from pathlib import Path
 from pyrpoc.core.device import Device
 from pyrpoc.core.program import Cancelled, Program, RunContext
 from pyrpoc.core.recording import Outcome, Recording, RecordingPart, utc_now
+from pyrpoc.core.storage import Storage
 from pyrpoc.engine.acquisition.save_target import SaveTarget
+from pyrpoc.engine.data_library.file_storage import FileStorage
+from pyrpoc.engine.data_library.memory_storage import MemoryStorage
 from pyrpoc.engine.data_library.saving import RecordingSaver, save_location
 from pyrpoc.engine.data_library.store import LibraryStore
 
@@ -25,8 +28,8 @@ from .preflight import NotReady, Preflight, Start
 
 
 class Run:
-    """One execution of one program: the recording it fills, where its files go and its saver,
-    its inbox, whether it repeats, and whether it is still going."""
+    """One execution of one program: the recording it fills and its saver, its inbox, whether
+    it repeats, and whether it is still going."""
 
     def __init__(
         self,
@@ -34,7 +37,6 @@ class Run:
         run_id: int,
         devices: dict[type[Device], Device],
         recording: Recording,
-        root: Path | None,
         saver: RecordingSaver | None,
         inbox: RunInbox,
         repeat: bool,
@@ -43,7 +45,6 @@ class Run:
         self.id = run_id
         self.devices = devices
         self.recording = recording
-        self.root = root
         self.saver = saver
         self.inbox = inbox
         self.repeat = repeat
@@ -96,9 +97,9 @@ class Executor:
             program = start.program
             devices = claims.resolve(list(program.devices), start.inventory)
             self._run_id += 1
-            recording, root, saver = self.open_recording(program.registry_key, start.save, note)
+            recording, saver = self.open_recording(program.registry_key, start.save, note)
             inbox = RunInbox(program, start.inputs, devices, saver)
-            run = Run(program, self._run_id, devices, recording, root, saver, inbox, repeat)
+            run = Run(program, self._run_id, devices, recording, saver, inbox, repeat)
             self.leases.take(run.id, devices.values())
             ctx = self.begin_part(run)
             self.launch(run, ctx)
@@ -106,24 +107,27 @@ class Executor:
 
     def open_recording(
         self, program_key: str, save: SaveTarget, note: str
-    ) -> tuple[Recording, Path | None, RecordingSaver | None]:
-        """A new recording with no parts yet, where its files go, and its saver if saving is
-        on."""
+    ) -> tuple[Recording, RecordingSaver | None]:
+        """A new recording with no parts yet, and its saver if saving is on. Its outputs keep
+        what they hold in its files if saving is on, and in memory if not."""
         root: Path | None = None
         meta_path: Path | None = None
         name = save.filename
+        storage: Storage = MemoryStorage()
         if save.enabled:
             # A recording still open in the library keeps its name even once its files have
             # left the folder, so no new recording is saved under it.
             taken = {each.location for each in self.library.recordings() if each.location}
             root, meta_path = save_location(save.root, taken)
             name = root.name
+            storage = FileStorage(root, finished=False)
         recording = Recording(
             program_key=program_key,
             name=name,
             started_at=utc_now(),
             parts=[],
             location=meta_path,
+            storage=storage,
             note=note,
             finished=False,
             outcome=None,
@@ -132,7 +136,7 @@ class Executor:
         # Begun before its first part, whose parameters may write sidecar files into the folder.
         if saver is not None:
             saver.begin()
-        return recording, root, saver
+        return recording, saver
 
     def begin_part(self, run: Run) -> RunContext:
         """Add a part to the run's recording, made with the settings the run has been given
@@ -141,11 +145,7 @@ class Executor:
         recording = run.recording
         number = len(recording.parts) + 1
         outputs = {
-            name: output_type(
-                name=name if number == 1 else f"{name} {number}",
-                recording=recording,
-                root=run.root,
-            )
+            name: output_type(name=name if number == 1 else f"{name} {number}", recording=recording)
             for name, output_type in run.program.emits.items()
         }
         part = RecordingPart(
@@ -219,12 +219,9 @@ class Executor:
 def close_recording(
     recording: Recording, saver: RecordingSaver | None, outcome: Outcome, failures: list[str]
 ) -> list[str]:
-    """Close the recording's outputs, then its saver, and set how its run ended: failed if the
+    """Finish the recording's storage, then its saver, and set how its run ended: failed if the
     run or any closing failed. Returns every failure's message, the run's own first."""
-    failures = [
-        *failures,
-        *closing_failures([output.close for output in recording.outputs.values()]),
-    ]
+    failures = [*failures, *closing_failures([recording.storage.finish])]
     recording.outcome = Outcome.FAILED if failures else outcome
     if saver is not None:
         first = failures[0] if failures else None

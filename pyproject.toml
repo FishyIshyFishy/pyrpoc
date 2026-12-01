@@ -230,13 +230,14 @@ source_modules = [
   "pyrpoc.core.runner",
   "pyrpoc.core.program_input",
   "pyrpoc.core.program_output",
+  "pyrpoc.core.storage",
   "pyrpoc.core.library",
   "pyrpoc.core.recording",
 ]
 forbidden_modules = ["PyQt6", "pyqtgraph"]
 
 [[tool.importlinter.contracts]]
-name = "The cores are Qt-free: running, the library's store and files, the session file"
+name = "The cores are Qt-free: running, the library's store, storages and files, the session file"
 type = "forbidden"
 source_modules = [
   "pyrpoc.engine.acquisition.claims",
@@ -245,6 +246,8 @@ source_modules = [
   "pyrpoc.engine.acquisition.program_inputs",
   "pyrpoc.engine.acquisition.save_target",
   "pyrpoc.engine.data_library.store",
+  "pyrpoc.engine.data_library.memory_storage",
+  "pyrpoc.engine.data_library.file_storage",
   "pyrpoc.engine.data_library.saving",
   "pyrpoc.engine.data_library.format",
   "pyrpoc.app.session.file",

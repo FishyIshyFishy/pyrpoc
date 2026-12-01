@@ -8,6 +8,8 @@ from enum import Enum
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from .storage import Storage
+
 if TYPE_CHECKING:  # pragma: no cover
     from .program_output import ProgramOutput
 
@@ -37,8 +39,8 @@ class RecordingPart:
 
 class Recording:
     """What one run produced: the program, name and start time, its parts, each with the
-    settings that made it, where it is saved, its note, how its run ended, and its program
-    outputs."""
+    settings that made it, where it is saved, where its outputs keep what they hold, its note,
+    how its run ended, and its program outputs."""
 
     def __init__(
         self,
@@ -48,6 +50,7 @@ class Recording:
         started_at: str,
         parts: list[RecordingPart],
         location: Path | None,
+        storage: Storage,
         note: str,
         finished: bool,
         outcome: Outcome | None,
@@ -60,6 +63,9 @@ class Recording:
         self.parts = parts
         # Its metadata file, or None when it is not saved.
         self.location = location
+        # Memory while it is not saved, its files once it is. Replaced whole when it is saved
+        # after its run, so an output asks for it each time and never keeps anything from it.
+        self.storage = storage
         # Written by the user before, during or after the run; the saver reads it as it writes.
         self.note = note
         # Nothing more will be added: its run ended, or it was loaded from disk.

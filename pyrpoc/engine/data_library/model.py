@@ -13,7 +13,7 @@ from pyrpoc.core.recording import Recording
 from .format import RecordingError, load_recording, recordings_in
 from .notes import save_note
 from .saving import save_finished, save_location
-from .store import LibraryFull, LibraryStore
+from .store import LibraryStore
 
 
 class LibraryModel(QObject):
@@ -90,25 +90,21 @@ class LibraryModel(QObject):
         self.schedule_purge()
 
     def load(self, meta_path: Path) -> None:
-        """Open a saved recording: every output becomes an entry. Refused while
-        the library is full, as a new acquisition would be."""
+        """Open a saved recording: every output becomes an entry."""
         try:
             self.load_recording(meta_path)
-        except (LibraryFull, RecordingError) as exc:
+        except RecordingError as exc:
             self.load_failed.emit(str(exc))
 
     def load_experiment(self, folder: Path) -> None:
         """Open every recording in ``folder``, reporting the ones that could not be read
-        together. Stops once the library is full."""
+        together."""
         if folder not in self.folders:
             self.folders.append(folder)
         problems: list[str] = []
         for meta_path in recordings_in(folder):
             try:
                 self.load_recording(meta_path)
-            except LibraryFull as exc:
-                problems.append(str(exc))
-                break
             except RecordingError as exc:
                 problems.append(str(exc))
         # An empty folder adds no entry, yet it is now shown.
@@ -120,7 +116,6 @@ class LibraryModel(QObject):
         """Open the recording, unless it is already open."""
         if any(each.location == meta_path for each in self.store.recordings()):
             return
-        self.store.check_room()
         self.store.add(load_recording(meta_path))
 
     def set_note(self, recording: Recording, note: str) -> str | None:
@@ -150,7 +145,8 @@ class LibraryModel(QObject):
         return None
 
     def close(self, recording: Recording) -> None:
-        """Drop ``recording`` from memory. Files already saved stay on disk."""
+        """Stop holding ``recording`` open. Files already saved stay on disk; one that was not
+        saved is gone."""
         for program_output in recording.outputs.values():
             program_output.unsubscribe(self.output_changed.emit)
         self.store.close(recording)
@@ -169,8 +165,8 @@ class LibraryModel(QObject):
             self._purge_timer.start()
 
     def purge(self) -> None:
-        """Close the oldest purgeable entries, one at a time, until under the limit or only
-        live entries are left."""
+        """Close the oldest purgeable recordings, one at a time, until memory is under the
+        limit or none is left to close."""
         while self.store.auto_purge and self.store.over_limit:
             candidates = self.store.purgeable()
             if not candidates:

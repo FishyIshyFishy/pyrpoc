@@ -5,12 +5,13 @@ from __future__ import annotations
 
 from typing import Any, ClassVar, Generic
 
-from PyQt6.QtWidgets import QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QMessageBox, QVBoxLayout, QWidget
 
 from pyrpoc.core.library import Library
 from pyrpoc.core.panels import Panel
 from pyrpoc.core.program_input import ProgramInputs
 from pyrpoc.core.registry import Registry
+from pyrpoc.core.storage import StorageError
 
 from .source_picker import OutputT, SourcePicker
 from .stage_link import StageLink
@@ -67,7 +68,24 @@ class DataPanel(Panel, Generic[OutputT]):
         if program_output is None:
             self.clear()
             return
-        self.draw(program_output)
+        try:
+            self.draw(program_output)
+        except StorageError as exc:
+            self.close_unreadable(program_output, exc)
+
+    def close_unreadable(self, program_output: OutputT, error: StorageError) -> None:
+        """Close the recording of an output whose files can no longer be read, and say why."""
+        # A saved recording's data is only in its files, so one whose files were moved or
+        # deleted while it was open has nothing left to show.
+        recording = program_output.recording
+        if recording in self.library.recordings():
+            self.library.close(recording)
+        QMessageBox.warning(
+            self,
+            "Recording Closed",
+            f"{recording.name or recording.program_key} was closed: {error}\n\n"
+            "Open it again from where its files are now.",
+        )
 
     def draw(self, program_output: OutputT) -> None:
         """Draw ``program_output``. One that holds nothing yet, as when a run has just started,

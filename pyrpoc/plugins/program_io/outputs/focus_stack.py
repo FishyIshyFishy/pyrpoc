@@ -3,18 +3,13 @@ sharp it was, and where the search settled."""
 
 from __future__ import annotations
 
-import json
 from dataclasses import asdict, dataclass
-from pathlib import Path
+from typing import Any
 
 from pyrpoc.core.program_output import program_output_registry
 from pyrpoc.core.recording import Recording
-from pyrpoc.utils.file_formats.tiff import read_pages
 
 from .image import ImageOutput
-
-# The ``paths`` key of the search's steps and result, beside one key per channel.
-SEARCH_KEY = "search"
 
 
 @dataclass(frozen=True)
@@ -37,60 +32,41 @@ class FocusResult:
 
 @program_output_registry.register("focus_stack")
 class FocusStackOutput(ImageOutput):
-    """An ``ImageOutput`` whose image ``i`` was taken at ``steps[i]``. The search is saved as
-    ``<root>_<name>_search.json`` after every step, so a search cut short still says where it
-    went."""
+    """An ``ImageOutput`` whose image ``i`` was taken at ``steps[i]``. The search is kept after
+    every step, so a search cut short still says where it went."""
 
-    def __init__(self, *, name: str, recording: Recording, root: Path | None):
-        super().__init__(name=name, recording=recording, root=root)
+    def __init__(self, *, name: str, recording: Recording):
+        super().__init__(name=name, recording=recording)
         self.steps: list[FocusStep] = []
         self.result: FocusResult | None = None
 
     def add_step(self, step: FocusStep) -> None:
         with self.lock:
             self.steps.append(step)
-            self.write_search()
+            self.keep_facts()
         self.changed()
 
     def settle(self, result: FocusResult) -> None:
         with self.lock:
             self.result = result
-            self.write_search()
+            self.keep_facts()
         self.changed()
 
-    def save_to(self, root: Path) -> None:
-        with self.lock:
-            super().save_to(root)
-            self.write_search()
-
-    def write_search(self) -> None:
-        if self.root is None:
-            return
-        path = self.root.with_name(f"{self.root.name}_{self.name}_search.json")
-        search = {
+    def facts(self) -> dict[str, Any]:
+        return {
+            **super().facts(),
             "steps": [asdict(step) for step in self.steps],
             "result": None if self.result is None else asdict(self.result),
         }
-        path.write_text(json.dumps(search, indent=2), encoding="utf-8")
-        self.paths[SEARCH_KEY] = path
 
-    @classmethod
-    def load(cls, *, name: str, recording: Recording, files: dict[str, Path]) -> FocusStackOutput:
-        output = cls(name=name, recording=recording, root=None)
-        channels = {key: path for key, path in files.items() if key != SEARCH_KEY}
-        if channels:
-            output.fill(read_pages(channels), list(channels))
-        if SEARCH_KEY in files:
-            search = json.loads(files[SEARCH_KEY].read_text(encoding="utf-8"))
-            output.steps = [
-                FocusStep(float(s["z_um"]), float(s["metric"]), float(s["step_um"]))
-                for s in search["steps"]
-            ]
-            result = search["result"]
-            if result is not None:
-                output.result = FocusResult(
-                    float(result["best_z_um"]),
-                    float(result["best_metric"]),
-                    bool(result["at_edge"]),
-                )
-        return output
+    def take(self, facts: dict[str, Any]) -> None:
+        super().take(facts)
+        self.steps = [
+            FocusStep(float(s["z_um"]), float(s["metric"]), float(s["step_um"]))
+            for s in facts["steps"]
+        ]
+        result = facts["result"]
+        if result is not None:
+            self.result = FocusResult(
+                float(result["best_z_um"]), float(result["best_metric"]), bool(result["at_edge"])
+            )

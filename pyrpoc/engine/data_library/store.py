@@ -8,23 +8,16 @@ from collections.abc import Callable
 
 from pyrpoc.core.recording import Recording
 
-# Everything open together, in bytes. Big enough for hours of typical imaging,
-# small enough to leave a lab PC's RAM for the rest of the session.
+# Everything held in memory together, in bytes: what the unsaved recordings keep, since a
+# saved one keeps its data in its files. Small enough to leave a lab PC's RAM for the rest of
+# the session.
 LIBRARY_LIMIT_BYTES = 1 << 30
-
-
-class LibraryFull(Exception):
-    """Refused: more data would go past the limit, and auto-purge is off."""
-
-
-def gib(nbytes: int) -> str:
-    return f"{nbytes / (1 << 30):.2f} GiB"
 
 
 class LibraryStore:
     def __init__(self, limit_bytes: int) -> None:
         self.limit_bytes = limit_bytes
-        # Close the oldest finished recordings whenever the total is over the limit.
+        # Close the oldest finished unsaved recordings whenever memory is over the limit.
         self.auto_purge = False
         self._recordings: list[Recording] = []
         self._subscribers: list[Callable[[], None]] = []
@@ -61,8 +54,8 @@ class LibraryStore:
 
     @property
     def nbytes(self) -> int:
-        """Memory held by every recording together."""
-        return sum(recording.nbytes for recording in self.recordings())
+        """Memory held: what the unsaved recordings keep, together."""
+        return sum(each.nbytes for each in self.recordings() if each.location is None)
 
     @property
     def over_limit(self) -> bool:
@@ -70,22 +63,13 @@ class LibraryStore:
 
     @property
     def full(self) -> bool:
-        """Over the limit with nothing to free room, so new data is refused."""
+        """Over the limit with nothing to free room, so a run that is not saved is refused."""
         return self.over_limit and not self.auto_purge
 
-    def check_room(self) -> None:
-        """Refuse new data while full."""
-        if self.full:
-            raise LibraryFull(
-                f"The data library holds {gib(self.nbytes)}, over its "
-                f"{gib(self.limit_bytes)} limit. Close recordings in the Data Library "
-                "panel, or turn on auto-purge there, to acquire or load more."
-            )
-
     def purgeable(self) -> list[Recording]:
-        """What auto-purge may close, oldest first: finished recordings, never one still
-        being written."""
-        return [recording for recording in self.recordings() if recording.finished]
+        """What auto-purge may close, oldest first: finished recordings that are not saved.
+        Closing a saved one would free nothing, and one still running is never closed."""
+        return [each for each in self.recordings() if each.finished and each.location is None]
 
     def __len__(self) -> int:
         with self._lock:

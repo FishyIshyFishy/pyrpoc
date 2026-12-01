@@ -27,8 +27,8 @@ two phases.
 **Preflight** comes first, before anything opens: one judge lists everything
 the run still needs, all at once. That covers its devices being there and free,
 somewhere to save, valid input values, every earlier output it reads being
-in the folder, room in the library, and whatever the program's own `preflight` asks
-for. The Acquisition panel shows that same list and asks again whenever
+in the folder, room in memory if it is not saved, and whatever the program's own
+`preflight` asks for. The Acquisition panel shows that same list and asks again whenever
 anything it looks at changes, the save folder's files included. The start asks
 once more and is refused with that list, so a refused start leaves nothing
 behind.
@@ -61,11 +61,31 @@ Every edit the run applied is logged, with when it was made and when it was
 applied, in a file of its own beside the metadata.
 
 A program output is one named part of a recording, of one type: an
-`ImageOutput`, a `SpectrumOutput`, a `MosaicOutput`. Its type decides
-everything about its content: what it holds, how a program adds to it, how a
-panel reads it, and how it is written to files and read back. Core knows only
-that it has a name, belongs to a recording, can say it changed, and holds some
-memory. Everything stays in memory while the recording is open.
+`ImageOutput`, a `SpectrumOutput`, a `MosaicOutput`. Its type decides what it
+means: what it holds, how a program adds to it and how a panel reads it. Core
+knows only that it has a name, belongs to a recording and can say it changed.
+
+Where its content is kept is not the output's business. Every recording has
+one **storage**, and its outputs keep everything they hold there, under their
+own names. An output never holds an array itself: it hands each one to the
+storage and reads it back when a program or a panel asks. So one answer covers
+every output:
+- a recording that is **not saved** keeps its data in memory;
+- a **saved** recording keeps its data in its files, and only there, whether
+  it was acquired now or opened from disk. However large it is, it takes no
+  memory beyond what a panel is showing.
+
+A storage keeps four kinds of thing for an output: its **facts** (small, JSON,
+kept whole each time they change), its **lines** (JSON, one added at a time),
+and stacks of **pictures** and of other **arrays**, each added one at a time
+and read back alone. Pictures are kept where an image viewer opens them.
+Programs and panels never see any of this: they call the output's own
+methods. Saving a recording after its run moves what its storage holds into
+files and gives it a storage of files; nothing about its outputs changes.
+
+If a saved recording's files are moved or deleted while it is open, reading
+from it raises a `StorageError` saying which file. A panel showing it closes
+the recording and says why; a run reading it fails with that message.
 
 The recordings saved into one folder form an **Experiment**: choosing where
 runs save is choosing the Experiment. With no folder set, nothing is saved. A
@@ -133,8 +153,9 @@ cards every input is shown.
 
 | Piece | What it is |
 |---|---|
-| **Recording** | What one run produced: what made it (program, name, start time), its parts (each a `RecordingPart`: the input values and devices it ran with, and the outputs it filled), where it is saved (or nothing, when unsaved), its note, whether it is finished, and its program outputs. Two outputs are of the same recording when their `recording` is the same object. Its folder is its Experiment. |
-| **ProgramOutput** | One named part of a recording, of one type. Each type is a subclass that owns its content, how programs add to it, how panels read it, and how it is written to files and read back. Many programs may fill the same type. Types register in `program_output_registry`, which is how a recording on disk finds them again. |
+| **Recording** | What one run produced: what made it (program, name, start time), its parts (each a `RecordingPart`: the input values and devices it ran with, and the outputs it filled), where it is saved (or nothing, when unsaved), its storage, its note, whether it is finished, and its program outputs. Two outputs are of the same recording when their `recording` is the same object. Its folder is its Experiment. |
+| **ProgramOutput** | One named part of a recording, of one type. Each type is a subclass that says what it holds, how programs add to it and how panels read it, keeps all of it in its recording's storage, and takes it back from there in `restore` when a recording is opened from disk. Many programs may fill the same type. Types register in `program_output_registry`, which is how a recording on disk finds them again. |
+| **Storage** | Where one recording keeps what its outputs hold: memory, or its files. Each output keeps facts, lines, and stacks of pictures and other arrays there under its own name. A `Stack` is arrays kept one after another, each read back alone. Core says only what a storage does; the engine has the two there are. |
 | **Library** | The recordings that are open: acquired now, or loaded from disk. Nothing else. You can add one, close one, list them, and subscribe. |
 
 ### Views
@@ -166,8 +187,9 @@ its base, in core or, for panels, in `utils/widgets/`. Nothing else lists them.
 | A device | `plugins/devices/` | `device_registry` |
 | A program | `plugins/programs/` | `program_registry` |
 | A program input, shared by programs and panels | the file of its subject in `plugins/program_io/inputs/`; a value type it holds in `inputs/values/` | `declare`, or `declare_sidecar` |
-| A file format, like TIFF pages or an npz | `utils/file_formats/` | (none: outputs and sidecar inputs call it directly) |
-| A type of program output, with its files | `plugins/program_io/outputs/`, one file each | `program_output_registry` |
+| A file format, like TIFF pages or a growing `.npy` | `utils/file_formats/` | (none: the storage of files and sidecar inputs call it directly) |
+| A type of program output | `plugins/program_io/outputs/`, one file each | `program_output_registry` |
+| A kind of thing a storage keeps, or a place to keep it | `core/storage.py`, and both storages in `engine/data_library/` | (none: the engine gives each recording its storage) |
 | A panel showing program outputs | `plugins/panels/` | `data_panel_registry` (`utils/widgets/data_panel.py`) |
 | A device's own panel | beside its device in `plugins/devices/` | `device_panel_registry` (`utils/widgets/device_panel.py`) |
 | A common value rule, like a whole number or a choice | `utils/value_rules/` | (none: inputs and device settings use them directly) |
@@ -192,5 +214,6 @@ Each keeps its own registry, since each is built from different collections.
 | `program_input.py` | `ProgramInput` + `declare`, `SidecarProgramInput` + `declare_sidecar`, `InputFile`, `Field`, `InputReader`, `ProgramInputValues`, `ProgramInputs` |
 | `recording.py` | `Recording`, `RecordingPart` |
 | `program_output.py` | `ProgramOutput` + `program_output_registry` |
+| `storage.py` | `Storage`, `Stack`, `StorageError` |
 | `library.py` | `Library` |
 | `panels.py` | `Panel`. The only file here that uses Qt. |

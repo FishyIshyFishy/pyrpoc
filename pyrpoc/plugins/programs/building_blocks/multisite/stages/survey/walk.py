@@ -68,10 +68,10 @@ class SurveySettings:
 
 @dataclass(frozen=True)
 class Taken:
-    """One tile as taken: its dish-oriented frame, z, when, and which channels held content."""
+    """How one tile was taken: z, when, and which channels held content. Its image is in the
+    sink, at the tile's place among those taken."""
 
     tile: Tile
-    frame: np.ndarray
     z_um: float
     time_s: float
     channels: tuple[int, ...]
@@ -170,8 +170,9 @@ class Surveying:
                     return z, frame, channels
         return None
 
-    def take(self, tile: Tile) -> Taken:
-        """Image one tile, focusing first if it holds anything."""
+    def take(self, tile: Tile) -> tuple[Taken, np.ndarray]:
+        """Image one tile, focusing first if it holds anything: how, and its dish-oriented
+        image."""
         self.sink.log(TileVisiting(self.scope.now(), tile.index, len(self.tiles)))
         self.scope.move_xy(tile.x_um, tile.y_um)
         predicted = z = self.surface.predict(tile.x_um, tile.y_um)
@@ -197,16 +198,16 @@ class Surveying:
                 self.surface.add(tile.x_um, tile.y_um, z, self.scope.now())
             self.scope.move_z(z)
             frame = self.frame()
-        return Taken(tile, frame, z, self.scope.now(), channels)
+        return Taken(tile, z, self.scope.now(), channels), frame
 
     def walk(self) -> None:
         for tile in self.tiles:
             self.cancellation.check_cancel()
-            taken = self.take(tile)
+            taken, frame = self.take(tile)
             self.taken.append(taken)
             content = bool(taken.channels)
             how = SurveyTile(taken.z_um, taken.time_s, content)
-            self.sink.add_tile(taken.frame, self.scope.channel_labels, how)
+            self.sink.add_tile(frame, self.scope.channel_labels, how)
             done = TileTaken(taken.time_s, tile.index, len(self.tiles), taken.z_um, content)
             self.sink.log(done)
 
@@ -234,18 +235,19 @@ class Surveying:
         speeds: list[float] = []
         # Each tile's search starts where the drift the tiles before it measured has moved focus.
         drifts: list[float] = []
-        early = [taken for taken in self.taken if taken.channels][:REVISITS]
-        for number, taken in enumerate(early):
+        early = [(index, taken) for index, taken in enumerate(self.taken) if taken.channels]
+        early = early[:REVISITS]
+        tiles = self.sink.tiles()
+        for number, (index, taken) in enumerate(early):
             self.sink.log(MotionRevisiting(self.scope.now(), number, len(early)))
             drift = float(np.median(drifts)) if drifts else 0.0
             now, measured = self.refocus(taken, drift)
             if measured is not None:
                 drifts.append(measured)
             minutes = (self.scope.now() - taken.time_s) / 60.0
-            channel = taken.channels[strongest_channel(taken.frame[list(taken.channels)])]
-            speeds += feature_speeds(
-                taken.frame[channel], now[channel], minutes, self.field.um_per_px
-            )
+            then = tiles[index]
+            channel = taken.channels[strongest_channel(then[list(taken.channels)])]
+            speeds += feature_speeds(then[channel], now[channel], minutes, self.field.um_per_px)
         motion = motion_rate(speeds)
         rate = None if motion is None else motion.um_per_min
         self.sink.log(MotionMeasured(self.scope.now(), rate, len(speeds)))
@@ -270,10 +272,10 @@ class Surveying:
         plane, drift = self.settle()
         self.sink.log(Stitching(self.scope.now()))
         corners = [self.field.corner_um(t.tile.x_um, t.tile.y_um) for t in self.taken]
-        frames = [taken.frame for taken in self.taken]
         times = [taken.time_s for taken in self.taken]
         rate = 0.0 if motion is None else motion.um_per_min
-        overview, placed = stitch(frames, corners, times, self.tiles, self.field.um_per_px, rate)
+        tiles = self.sink.tiles()
+        overview, placed = stitch(tiles, corners, times, self.tiles, self.field.um_per_px, rate)
         self.sink.finish(SurveyFinding(plane, drift, motion, tuple(placed)), overview)
         self.scope.move_xy(*self.start)
         self.scope.move_z(plane.z_at(*self.start))

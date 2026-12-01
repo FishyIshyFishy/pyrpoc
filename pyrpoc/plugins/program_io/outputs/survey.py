@@ -3,10 +3,8 @@ plane, how fast things moved, and where stitching placed each tile."""
 
 from __future__ import annotations
 
-import json
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -15,9 +13,6 @@ from pyrpoc.core.program_output import program_output_registry
 from pyrpoc.core.recording import Recording
 
 from .mosaic import MosaicOutput, Placement
-
-# The ``paths`` key of the survey's facts, beside the mosaic's.
-SURVEY_KEY = "survey"
 
 
 @dataclass(frozen=True)
@@ -78,24 +73,24 @@ class SurveyFinding:
 @program_output_registry.register("survey")
 class SurveyOutput(MosaicOutput):
     """A ``MosaicOutput`` with how each tile was taken and, once finished, what the survey
-    found. The facts are saved as ``<root>_<name>_survey.json`` after every tile."""
+    found. How the tiles were taken is kept after every tile."""
 
-    def __init__(self, *, name: str, recording: Recording, root: Path | None):
-        super().__init__(name=name, recording=recording, root=root)
+    def __init__(self, *, name: str, recording: Recording):
+        super().__init__(name=name, recording=recording)
         self.taken: list[SurveyTile] = []
         self.finding: SurveyFinding | None = None
 
     def add_tile(self, array: np.ndarray, channels: Sequence[str], taken: SurveyTile) -> None:
         with self.lock:
             self.taken.append(taken)
-            self.write_survey()
-        self.add(array, channels)
+            self.put(array, channels)
+            self.keep_facts()
+        self.changed()
 
     def finish(self, finding: SurveyFinding, overview: np.ndarray, placement: Placement) -> None:
         """Take what the survey found, and its ``(C, H, W)`` overview lying at ``placement``."""
         with self.lock:
             self.finding = finding
-            self.write_survey()
         self.stitched(overview, placement)
 
     def found(self) -> SurveyFinding:
@@ -104,37 +99,21 @@ class SurveyOutput(MosaicOutput):
             raise ValueError(f"{self.name} was not finished, so it found nothing to start from")
         return self.finding
 
-    def save_to(self, root: Path) -> None:
-        with self.lock:
-            super().save_to(root)
-            self.write_survey()
-
-    def write_survey(self) -> None:
-        if self.root is None:
-            return
-        path = self.root.with_name(f"{self.root.name}_{self.name}_survey.json")
-        facts = {
+    def facts(self) -> dict[str, Any]:
+        return {
+            **super().facts(),
             "taken": [asdict(each) for each in self.taken],
             "finding": None if self.finding is None else asdict(self.finding),
         }
-        path.write_text(json.dumps(facts, indent=2), encoding="utf-8")
-        self.paths[SURVEY_KEY] = path
 
-    @classmethod
-    def names_channel(cls, key: str) -> bool:
-        return key != SURVEY_KEY and super().names_channel(key)
-
-    @classmethod
-    def load(cls, *, name: str, recording: Recording, files: dict[str, Path]) -> SurveyOutput:
-        output = super().load(name=name, recording=recording, files=files)
-        facts = json.loads(files[SURVEY_KEY].read_text(encoding="utf-8"))
-        output.taken = [
+    def take(self, facts: dict[str, Any]) -> None:
+        super().take(facts)
+        self.taken = [
             SurveyTile(float(t["z_um"]), float(t["time_s"]), bool(t["content"]))
             for t in facts["taken"]
         ]
-        if facts["finding"] is not None:
-            output.finding = finding_from(facts["finding"])
-        return output
+        finding = facts["finding"]
+        self.finding = None if finding is None else finding_from(finding)
 
 
 def finding_from(raw: dict[str, Any]) -> SurveyFinding:

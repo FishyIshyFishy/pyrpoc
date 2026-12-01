@@ -1,12 +1,10 @@
-"""``LogOutput``: what a run did, one event at a time, in order, written as it happens. Each kind
+"""``LogOutput``: what a run did, one event at a time, in order, kept as it happens. Each kind
 of log is a subclass naming its own events."""
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping, Sequence
 from dataclasses import Field, asdict
-from pathlib import Path
 from typing import Any, ClassVar, Generic, Protocol, TypeVar
 
 from pyrpoc.core.program_output import ProgramOutput
@@ -27,7 +25,6 @@ class LogEvent(Protocol):
 
 
 E = TypeVar("E", bound=LogEvent)
-L = TypeVar("L", bound="LogOutput[Any]")
 
 
 def event_to_dict(event: LogEvent) -> dict[str, Any]:
@@ -45,13 +42,12 @@ def as_tuples(value: Any) -> Any:
 
 
 class LogOutput(ProgramOutput, Generic[E]):
-    """Events, each appended to ``<root>_<name>.jsonl`` as it happens, so a run cut short still
-    says everything it did up to then."""
+    """Events, each kept as a line of its own as it happens, so a run cut short still says
+    everything it did up to then."""
 
-    def __init__(self, *, name: str, recording: Recording, root: Path | None):
-        super().__init__(name=name, recording=recording, root=root)
+    def __init__(self, *, name: str, recording: Recording):
+        super().__init__(name=name, recording=recording)
         self.events: list[E] = []
-        self.nbytes_logged = 0
 
     def kinds(self) -> Mapping[str, type[E]]:
         """Each kind of event this log holds, by its ``kind``."""
@@ -61,43 +57,16 @@ class LogOutput(ProgramOutput, Generic[E]):
         self.log_all([event])
 
     def log_all(self, events: Sequence[E]) -> None:
-        lines = [json.dumps(event_to_dict(event)) for event in events]
         with self.lock:
             self.events.extend(events)
-            self.nbytes_logged += sum(len(line) for line in lines)
-            if self.root is not None:
-                path = self.root.with_name(f"{self.root.name}_{self.name}.jsonl")
-                with path.open("a", encoding="utf-8") as log:
-                    log.writelines(line + "\n" for line in lines)
-                self.paths = {self.name: path}
+            self.storage.extend(self.name, [event_to_dict(event) for event in events])
         self.changed()
-
-    def save_to(self, root: Path) -> None:
-        with self.lock:
-            self.root = root
-            if self.events:
-                path = root.with_name(f"{root.name}_{self.name}.jsonl")
-                lines = (json.dumps(event_to_dict(event)) + "\n" for event in self.events)
-                path.write_text("".join(lines), encoding="utf-8")
-                self.paths = {self.name: path}
 
     def since(self, start: int) -> list[E]:
         """The events from the ``start``-th on, oldest first."""
         with self.lock:
             return self.events[start:]
 
-    @property
-    def nbytes(self) -> int:
-        return self.nbytes_logged
-
-    @classmethod
-    def load(cls: type[L], *, name: str, recording: Recording, files: dict[str, Path]) -> L:
-        output = cls(name=name, recording=recording, root=None)
-        if files:
-            (path,) = files.values()
-            kinds = output.kinds()
-            for line in path.read_text(encoding="utf-8").splitlines():
-                if line:
-                    output.events.append(event_from_dict(json.loads(line), kinds))
-                    output.nbytes_logged += len(line)
-        return output
+    def restore(self) -> None:
+        kinds = self.kinds()
+        self.events = [event_from_dict(raw, kinds) for raw in self.storage.lines(self.name)]

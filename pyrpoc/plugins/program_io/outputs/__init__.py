@@ -1,4 +1,4 @@
-"""The types of program output programs fill, each with the files it is saved in. Importing
+"""The types of program output programs fill. Importing
 this package registers them all."""
 
 from __future__ import annotations

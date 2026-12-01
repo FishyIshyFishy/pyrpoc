@@ -8,6 +8,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+import numpy as np
 from PyQt6.QtCore import QPoint, Qt, QTimer
 from PyQt6.QtGui import QAction
 from PyQt6.QtWidgets import QLabel, QMenu, QSizePolicy, QSplitter, QToolButton, QVBoxLayout
@@ -45,6 +46,8 @@ class MosaicPanel(DataPanel[MosaicOutput]):
         super().__init__(library, inputs, stage)
         self.regions = Regions()
         self.notice: tuple[str, float] | None = None
+        # The planes the channel levels were last judged on.
+        self.levelled: np.ndarray | None = None
         self.build_buttons()
         root = QVBoxLayout(self.body)
         root.setContentsMargins(0, 0, 0, 0)
@@ -104,13 +107,15 @@ class MosaicPanel(DataPanel[MosaicOutput]):
         if not len(program_output):
             self.show_status()
             return
-        if program_output.is_stitched:
-            planes, _placement = program_output.overview()
-        else:
-            planes = program_output[len(program_output) - 1]
-        # Levels are judged on the overview once there is one, else on the newest tile.
-        self.channels.set_planes(list(planes), list(program_output.channels))
+        labels = list(program_output.channels)
+        self.channels.sync_columns(labels)
         self.canvas.show_mosaic(program_output, self.channels.colour)
+        # Levels are judged on what was laid last, the overview once there is one, else the
+        # newest tile, and only when it is new: the canvas read it from the output once.
+        planes = self.canvas.newest_planes()
+        if planes is not self.levelled:
+            self.levelled = planes
+            self.channels.set_planes(list(planes), labels)
         self.canvas.recolour(self.channels.colour)
         self.show_status()
 
@@ -119,6 +124,7 @@ class MosaicPanel(DataPanel[MosaicOutput]):
             self.canvas.recolour(self.channels.colour)
 
     def clear(self) -> None:
+        self.levelled = None
         self.channels.clear_planes()
         self.canvas.clear_mosaic()
         self.show_status()

@@ -1,5 +1,5 @@
 """``RecordingSaver``: one recording's metadata file, its log of applied edits and its sidecar
-files, beside the files its outputs write."""
+files, beside the files its outputs keep."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from pathlib import Path
 from typing import Any
 
 from pyrpoc.core.program_input import SidecarProgramInput
-from pyrpoc.core.program_output import ProgramOutput
 from pyrpoc.core.recording import Recording, utc_now
 from pyrpoc.engine.data_library.format import (
     AppliedEdit,
@@ -24,6 +23,8 @@ from pyrpoc.engine.data_library.format import (
 )
 from pyrpoc.utils.file_formats.json_file import append_json_line
 
+from .file_storage import FileStorage
+from .memory_storage import MemoryStorage
 from .notes import save_note
 
 
@@ -77,7 +78,6 @@ class RecordingSaver:
 
     def finalize(self, last_error: str | None) -> None:
         """Rewrite the metadata once the run has ended, with its outcome and its first failure."""
-        # The program outputs are closed first, so every output's paths are complete by now.
         self.write_metadata(ended_at=utc_now(), last_error=last_error)
 
     def write_metadata(self, *, ended_at: str | None, last_error: str | None) -> None:
@@ -96,7 +96,7 @@ class RecordingSaver:
             outcome=recording.outcome,
             parts=list(recording.parts),
             outputs={
-                name: output_record(program_output, self.meta_path.parent)
+                name: OutputRecord(type=program_output.type_key)
                 for name, program_output in recording.outputs.items()
             },
             # Read each time: the note may be edited while the recording runs.
@@ -107,11 +107,20 @@ class RecordingSaver:
 
 def save_finished(recording: Recording, root: Path) -> None:
     """Write a finished recording that was never saved beside the stem ``root``, as if its run
-    had saved it: every output's files, then the metadata, then its note."""
+    had saved it: everything its outputs kept in memory, then the metadata, then its note.
+    Its outputs keep what they hold in those files from then on."""
+    held = recording.storage
+    # Narrows the storage to the kind only a recording that is not saved has.
+    if not isinstance(held, MemoryStorage):
+        raise ValueError(f"{recording.name} is already saved")
     saver = RecordingSaver(recording, root)
     saver.meta_path.parent.mkdir(parents=True, exist_ok=True)
-    for program_output in recording.outputs.values():
-        program_output.save_to(root)
+    saved = FileStorage(root, finished=False)
+    try:
+        saved.take(held)
+    finally:
+        saved.finish()
+    recording.storage = saved
     # A run not saved logged no edits and kept no sidecar inputs, so neither can be written now.
     saver.edits_path.write_text("", encoding="utf-8")
     recording.name = root.name
@@ -119,13 +128,3 @@ def save_finished(recording: Recording, root: Path) -> None:
     saver.write_metadata(ended_at=None, last_error=None)
     recording.location = saver.meta_path
     save_note(recording)
-
-
-def output_record(program_output: ProgramOutput, folder: Path) -> OutputRecord:
-    """Its type and files, each named from ``folder``, so an output may keep files in folders
-    of its own."""
-    with program_output.lock:
-        files = {
-            key: path.relative_to(folder).as_posix() for key, path in program_output.paths.items()
-        }
-    return OutputRecord(type=program_output.type_key, files=files)

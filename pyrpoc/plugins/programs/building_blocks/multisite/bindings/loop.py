@@ -141,9 +141,9 @@ def begin(ctx: RunContext, orchestrator: Orchestrator, outputs: LoopOutputs) -> 
 
 def note_recording(outputs: LoopOutputs) -> None:
     """Name this run's recording in the scratch, so the folder check lets it be carried on."""
-    root = outputs.events.root
-    if root is not None:
-        outputs.scratch.note_recording(root.name)
+    recording = outputs.events.recording
+    if recording.location is not None:
+        outputs.scratch.note_recording(recording.name)
 
 
 def run_loop(

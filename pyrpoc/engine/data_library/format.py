@@ -1,5 +1,5 @@
-"""The recording format: a ``<stem>_meta.json`` that names its data files and its log of
-applied edits, and how it is written and read."""
+"""The recording format: a ``<stem>_meta.json`` that names its outputs and its log of applied
+edits, beside the files its outputs keep, and how it is written and read."""
 
 from __future__ import annotations
 
@@ -14,9 +14,12 @@ from typing import Any, Literal
 
 from pyrpoc.core.program_output import ProgramOutput, program_output_registry
 from pyrpoc.core.recording import Outcome, Recording, RecordingPart
+from pyrpoc.core.storage import StorageError
+
+from .file_storage import FileStorage
 
 FORMAT = "pyrpoc-recording"
-FORMAT_VERSION = 11
+FORMAT_VERSION = 12
 META_SUFFIX = "_meta.json"
 APPLIED_EDITS_SUFFIX = "_applied_edits.jsonl"
 
@@ -48,8 +51,6 @@ class AppliedEdit:
 class OutputRecord:
     # The output's ``type_key`` in ``program_output_registry``.
     type: str
-    # File names beside the metadata file, keyed as the output keyed them.
-    files: dict[str, str]
 
 
 @dataclass
@@ -80,6 +81,11 @@ def applied_edits_path_for(root: Path) -> Path:
 
 def meta_path_for(root: Path) -> Path:
     return root.with_name(f"{root.name}{META_SUFFIX}")
+
+
+def root_of(meta_path: Path) -> Path:
+    """The stem every file of the recording at ``meta_path`` hangs its suffix off."""
+    return meta_path.with_name(meta_path.name.removesuffix(META_SUFFIX))
 
 
 def recordings_in(folder: Path) -> list[Path]:
@@ -166,10 +172,7 @@ def decode_record(raw: dict[str, Any]) -> RecordingRecord:
             for part in raw["parts"]
         ],
         outputs={
-            str(output): OutputRecord(
-                type=str(entry["type"]),
-                files={str(key): str(name) for key, name in entry["files"].items()},
-            )
+            str(output): OutputRecord(type=str(entry["type"]))
             for output, entry in raw["outputs"].items()
         },
         notes=str(raw["notes"]),
@@ -178,7 +181,7 @@ def decode_record(raw: dict[str, Any]) -> RecordingRecord:
 
 
 def load_recording(meta_path: Path) -> Recording:
-    """The recording at ``meta_path``, each output holding all it was given."""
+    """The recording at ``meta_path``, its outputs reading what they hold from its files."""
     record = read_record(meta_path)
     recording = Recording(
         program_key=record.program_key,
@@ -186,6 +189,7 @@ def load_recording(meta_path: Path) -> Recording:
         started_at=record.started_at,
         parts=record.parts,
         location=meta_path,
+        storage=FileStorage(root_of(meta_path), finished=True),
         note=record.notes,
         finished=True,
         outcome=record.outcome,
@@ -202,13 +206,9 @@ def load_output(
 ) -> ProgramOutput:
     if entry.type not in program_output_registry.keys():
         raise RecordingError(f"{meta_path}: output {output!r} is of unknown type {entry.type!r}")
-    files = {key: meta_path.parent / name for key, name in entry.files.items()}
-    missing = [path.name for path in files.values() if not path.is_file()]
-    if missing:
-        raise RecordingError(f"{meta_path}: output {output!r} is missing {', '.join(missing)}")
+    program_output = program_output_registry.get(entry.type)(name=output, recording=recording)
     try:
-        return program_output_registry.get(entry.type).load(
-            name=output, recording=recording, files=files
-        )
-    except (OSError, ValueError, KeyError) as exc:
+        program_output.restore()
+    except (StorageError, OSError, ValueError, KeyError, TypeError) as exc:
         raise RecordingError(f"{meta_path}: cannot read output {output!r}: {exc}") from exc
+    return program_output
