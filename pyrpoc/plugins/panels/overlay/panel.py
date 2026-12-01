@@ -91,7 +91,7 @@ class OverlayPanel(DataPanel[ImageOutput]):
         plot.hideButtons()
         plot.setAspectLocked(True)
         plot.invertY(True)
-        self._overlay_item = pg.ImageItem()
+        self._overlay_item = pg.ImageItem(autoDownsample=True)
         self._overlay_item.setLevels((0.0, 1.0))
         plot.addItem(self._overlay_item)
         return plot

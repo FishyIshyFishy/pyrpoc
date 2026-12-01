@@ -214,7 +214,7 @@ class ImagePanel(DataPanel[ImageOutput]):
         plot.hideButtons()
         plot.setAspectLocked(True)
         plot.invertY(True)
-        image_item = pg.ImageItem()
+        image_item = pg.ImageItem(autoDownsample=True)
         image_item.setColorMap(LUT)
         plot.addItem(image_item)
         scene = plot.sceneObj

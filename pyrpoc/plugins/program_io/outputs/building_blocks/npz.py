@@ -10,7 +10,7 @@ import numpy as np
 from pyrpoc.core.recording import Recording
 from pyrpoc.utils.file_formats.npz import read_npz, write_npz
 
-from .array_stack import ArrayStack
+from .array_stack import ArrayStack, HeldArrays
 
 S = TypeVar("S", bound="NpzStack")
 
@@ -18,17 +18,20 @@ S = TypeVar("S", bound="NpzStack")
 class NpzStack(ArrayStack):
     """``<root>_<name>.npz`` holding ``data``, every array stacked in order, and ``channels``."""
 
-    # Buffered: an npz cannot be appended to, and everything is held in memory anyway.
+    def store_in(self, root: Path) -> HeldArrays:
+        # Held until the recording closes: an npz cannot be appended to.
+        del root
+        return HeldArrays()
 
     def close(self) -> None:
-        if self.root is not None and self.arrays:
+        if self.root is not None and len(self.store):
             self.write_file(self.root)
         super().close()
 
     def save_to(self, root: Path) -> None:
         with self.lock:
             self.root = root
-            if self.arrays:
+            if len(self.store):
                 self.write_file(root)
 
     def write_file(self, root: Path) -> None:
@@ -36,7 +39,7 @@ class NpzStack(ArrayStack):
         write_npz(
             path,
             {
-                "data": np.stack(self.arrays, axis=0),
+                "data": np.stack([self.store[index] for index in range(len(self.store))]),
                 "channels": np.asarray(self.channels, dtype=str),
                 **self.extra(),
             },
@@ -56,7 +59,8 @@ class NpzStack(ArrayStack):
         if files:
             (path,) = files.values()
             arrays = read_npz(path)
-            channels = [str(label) for label in arrays["channels"]]
-            output.fill(list(arrays["data"]), channels)
+            output.channels = tuple(str(label) for label in arrays["channels"])
+            for array in arrays["data"]:
+                output.store.append(array)
             output.take_extra(arrays)
         return output

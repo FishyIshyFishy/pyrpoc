@@ -65,7 +65,9 @@ A program output is one named part of a recording, of one type: an
 everything about its content: what it holds, how a program adds to it, how a
 panel reads it, and how it is written to files and read back. Core knows only
 that it has a name, belongs to a recording, can say it changed, and holds some
-memory. Everything stays in memory while the recording is open.
+memory. Where its content is kept while the recording is open is its type's own
+business too: a saved output may keep it only in its files and read it back
+when asked, so what it holds in memory can be far less than what it holds.
 
 The recordings saved into one folder form an **Experiment**: choosing where
 runs save is choosing the Experiment. With no folder set, nothing is saved. A

@@ -9,6 +9,7 @@ import numpy as np
 
 from pyrpoc.plugins.program_io.outputs import MosaicTile, SurveyEvent, SurveyFinding, SurveyTile
 
+from ...analysis.stitching import Arrays
 from ...interfaces.overview import Overview
 
 
@@ -21,6 +22,10 @@ class SurveySink(Protocol):
     def plan(self, tiles: tuple[MosaicTile, ...], um_per_px: float) -> None: ...
 
     def add_tile(self, frame: np.ndarray, channels: Sequence[str], taken: SurveyTile) -> None: ...
+
+    def tiles(self) -> Arrays:
+        """Every tile added so far, by the order it was added."""
+        ...
 
     def finish(self, finding: SurveyFinding, overview: Overview) -> None: ...
 

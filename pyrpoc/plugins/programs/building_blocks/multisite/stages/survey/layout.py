@@ -11,6 +11,7 @@ import numpy as np
 from pyrpoc.plugins.program_io.outputs import Placement
 
 from ...analysis.stitching import (
+    Arrays,
     Registration,
     composite,
     register_near,
@@ -41,7 +42,7 @@ def neighbours(tiles: Sequence[Tile]) -> list[tuple[int, int]]:
 
 
 def register_neighbours(
-    frames: Sequence[np.ndarray], stage_px: np.ndarray, tiles: Sequence[Tile]
+    frames: Arrays, stage_px: np.ndarray, tiles: Sequence[Tile]
 ) -> list[Registration]:
     """Every neighbouring pair that registers convincingly near where the stage put it."""
     radius = max(SEARCH_PX, SEARCH_FRACTION * frames[0].shape[-1])
@@ -98,7 +99,7 @@ def trusted(
 
 
 def stitch(
-    frames: Sequence[np.ndarray],
+    frames: Arrays,
     corners_um: Sequence[tuple[float, float]],
     times_s: Sequence[float],
     tiles: Sequence[Tile],

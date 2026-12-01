@@ -11,7 +11,6 @@ import numpy as np
 
 from pyrpoc.core.program_output import program_output_registry
 from pyrpoc.core.recording import Recording
-from pyrpoc.utils.file_formats.tiff import read_pages
 
 from .image import ImageOutput
 
@@ -37,11 +36,10 @@ class HyperspectralOutput(ImageOutput):
             self.write_delays()
         self.add(array, channels)
 
-    def taken(self) -> tuple[tuple[float, ...], tuple[np.ndarray, ...]]:
-        """Every image so far and the delay of each, paired."""
+    def delays(self) -> tuple[float, ...]:
+        """The delay of each image so far, in order."""
         with self.lock:
-            count = len(self.arrays)
-            return tuple(self.delays_um[:count]), tuple(self.arrays)
+            return tuple(self.delays_um[: len(self.store)])
 
     def save_to(self, root: Path) -> None:
         with self.lock:
@@ -62,7 +60,7 @@ class HyperspectralOutput(ImageOutput):
         output = cls(name=name, recording=recording, root=None)
         channels = {key: path for key, path in files.items() if key != DELAYS_KEY}
         if channels:
-            output.fill(read_pages(channels), list(channels))
+            output.restore(channels)
         if DELAYS_KEY in files:
             raw = json.loads(files[DELAYS_KEY].read_text(encoding="utf-8"))
             output.delays_um = [float(each) for each in raw["delays_um"]]

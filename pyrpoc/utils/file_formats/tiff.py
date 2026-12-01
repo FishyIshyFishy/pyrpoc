@@ -1,13 +1,26 @@
-"""TIFFs of float32 pages: a file per channel with one page per array, or one file with a page
-per channel of each array."""
+"""TIFFs of uncompressed pages, appended one at a time, and each page's pixels read back alone by
+where they lie in the file."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import tifffile
+
+
+@dataclass(frozen=True)
+class Page:
+    """Where one page's pixels lie: its file, the byte they start at, its shape and its
+    dtype."""
+
+    path: Path
+    offset: int
+    shape: tuple[int, ...]
+    dtype: np.dtype
 
 
 def channel_paths(root: Path, channels: Sequence[str]) -> dict[str, Path]:
@@ -18,43 +31,50 @@ def channel_paths(root: Path, channels: Sequence[str]) -> dict[str, Path]:
     return paths
 
 
-def append_pages(paths: dict[str, Path], array: np.ndarray) -> None:
+def append_pages(paths: dict[str, Path], array: np.ndarray) -> tuple[Page, ...]:
     """One page per channel of a ``(C, H, W)`` array, onto that channel's file."""
+    pages = []
     for path, plane in zip(paths.values(), array, strict=True):
         with tifffile.TiffWriter(str(path), append=True) as writer:
-            writer.write(plane)
+            pages.append(written(writer, path, plane))
+    return tuple(pages)
 
 
-def read_pages(files: dict[str, Path]) -> list[np.ndarray]:
-    """Every page as ``(C, H, W)`` arrays, channels in the order of ``files``."""
-    # Each array appended its own page, so pages are read one by one rather than as a series.
-    per_channel = []
-    for path in files.values():
-        with tifffile.TiffFile(str(path)) as tif:
-            per_channel.append([page.asarray() for page in tif.pages])
-    counts = {len(pages) for pages in per_channel}
-    if len(counts) != 1:
-        raise ValueError(f"channel files hold different page counts: {sorted(counts)}")
-    return [np.stack(planes) for planes in zip(*per_channel, strict=True)]
-
-
-def append_planes(path: Path, array: np.ndarray) -> None:
+def append_planes(path: Path, array: np.ndarray) -> tuple[Page, ...]:
     """Every channel of a ``(C, H, W)`` array as its own page, in order, onto one file."""
     with tifffile.TiffWriter(str(path), append=True) as writer:
-        for plane in array:
-            writer.write(plane)
+        return tuple(written(writer, path, plane) for plane in array)
 
 
-def read_planes(path: Path, channels: int) -> list[np.ndarray]:
-    """A file of ``append_planes`` pages as its ``(C, H, W)`` arrays, oldest first."""
+def written(writer: tifffile.TiffWriter, path: Path, plane: np.ndarray) -> Page:
+    """Write ``plane`` as one page, in the dtype it has, and say where its pixels went."""
+    placed = writer.write(plane, returnoffset=True)
+    if placed is None:
+        raise ValueError(f"{path.name}: tifffile did not write the page's pixels in one piece")
+    return Page(path, placed[0], plane.shape, plane.dtype)
+
+
+def read_page(page: Page) -> np.ndarray:
+    """The pixels of one page."""
+    # Read, not memory-mapped: a mapping would hold the file open, and Windows then refuses
+    # to append to it or delete it.
+    count = math.prod(page.shape)
+    pixels = np.fromfile(page.path, dtype=page.dtype, count=count, offset=page.offset)
+    return pixels.reshape(page.shape)
+
+
+def read_array(pages: Sequence[Page]) -> np.ndarray:
+    """Pages of one shape, stacked in order: a ``(C, H, W)`` array from a page per channel."""
+    return np.stack([read_page(page) for page in pages])
+
+
+def index_pages(path: Path) -> list[Page]:
+    """Where every page of ``path`` lies, read from the file's directory alone."""
+    pages = []
     with tifffile.TiffFile(str(path)) as tif:
-        pages = [page.asarray() for page in tif.pages]
-    if len(pages) % channels:
-        raise ValueError(f"{path.name} holds {len(pages)} pages, not whole frames of {channels}")
-    return [np.stack(pages[start : start + channels]) for start in range(0, len(pages), channels)]
-
-
-def frame_count(path: Path, channels: int) -> int:
-    """How many whole ``(C, H, W)`` frames of ``append_planes`` pages ``path`` holds."""
-    with tifffile.TiffFile(str(path)) as tif:
-        return len(tif.pages) // channels
+        for page in tif.pages:
+            if not isinstance(page, tifffile.TiffPage) or not page.is_contiguous:
+                raise ValueError(f"{path.name} holds a page that is compressed or in pieces")
+            dtype = np.dtype(page.dtype).newbyteorder(tif.byteorder)
+            pages.append(Page(path, page.dataoffsets[0], tuple(page.shape), dtype))
+    return pages

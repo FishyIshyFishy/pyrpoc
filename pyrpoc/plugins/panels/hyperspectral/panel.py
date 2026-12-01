@@ -39,7 +39,10 @@ class HyperspectralPanel(DataPanel[HyperspectralOutput]):
         super().__init__(library, inputs, stage)
         pg.setConfigOptions(imageAxisOrder="row-major")
         self.delays: tuple[float, ...] = ()
-        self.images: tuple[np.ndarray, ...] = ()
+        # The images of the sweep shown, read once each as they arrive: every step is levelled
+        # over the whole sweep and the spectrum takes a mean of each.
+        self.source: HyperspectralOutput | None = None
+        self.images: list[np.ndarray] = []
         # Restored before the first image says how many channels there are.
         self.wanted_channel = 0
 
@@ -87,12 +90,15 @@ class HyperspectralPanel(DataPanel[HyperspectralOutput]):
         return max(self.channel_box.currentIndex(), 0)
 
     def draw(self, program_output: HyperspectralOutput) -> None:
-        delays, images = program_output.taken()
-        if not images:
+        delays = program_output.delays()
+        if not delays:
             return
-        self.delays, self.images = delays, images
+        if program_output is not self.source:
+            self.source, self.images = program_output, []
+        self.images += [program_output[index] for index in range(len(self.images), len(delays))]
+        self.delays = delays
         self.sync_channels(program_output.channels)
-        self.sync_slider(len(images))
+        self.sync_slider(len(self.images))
         self.redraw()
 
     def redraw(self) -> None:
@@ -155,7 +161,7 @@ class HyperspectralPanel(DataPanel[HyperspectralOutput]):
         self.state_changed.emit()
 
     def clear(self) -> None:
-        self.delays, self.images = (), ()
+        self.delays, self.source, self.images = (), None, []
         self.slider.blockSignals(True)
         self.slider.setMaximum(0)
         self.slider.setEnabled(False)

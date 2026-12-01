@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Protocol
 
 import numpy as np
 
@@ -31,6 +32,14 @@ STAGE_WEIGHT = 0.01
 
 # ``(dy, dx)``: where the second tile's corner sits in the first tile's pixels.
 Offset = tuple[float, float]
+
+
+class Arrays(Protocol):
+    """``(C, H, W)`` tiles read by position, which may each be read from disk when asked."""
+
+    def __len__(self) -> int: ...
+
+    def __getitem__(self, index: int) -> np.ndarray: ...
 
 
 @dataclass(frozen=True)
@@ -152,21 +161,23 @@ def overlap_window(size: int, predicted: float, radius: float) -> tuple[slice, s
 
 
 def register_near(
-    first: int, second: int, frames: Sequence[np.ndarray], predicted: Offset, radius: float
+    first: int, second: int, frames: Arrays, predicted: Offset, radius: float
 ) -> Registration | None:
     """Where ``(C, H, W)`` tile ``second`` sits relative to ``first``, within ``radius`` pixels
     of ``predicted``, on the channel that overlays them best; None when none is convincing."""
     # Only the strips that can overlap within the search are correlated: every offset searched
     # overlaps inside them, so the scores are the same as over whole tiles, at a fraction of
     # the cost.
-    tile = (frames[first].shape[-2], frames[first].shape[-1])
+    # Each tile read once, as either may be read back from disk.
+    first_tile, second_tile = frames[first], frames[second]
+    tile = (first_tile.shape[-2], first_tile.shape[-1])
     a_rows, b_rows, shift_y = overlap_window(tile[0], predicted[0], radius)
     a_cols, b_cols, shift_x = overlap_window(tile[1], predicted[1], radius)
     near = (predicted[0] - shift_y, predicted[1] - shift_x)
     best: Registration | None = None
-    for channel in range(frames[first].shape[0]):
-        a = frames[first][channel][a_rows, a_cols]
-        b = frames[second][channel][b_rows, b_cols]
+    for channel in range(first_tile.shape[0]):
+        a = first_tile[channel][a_rows, a_cols]
+        b = second_tile[channel][b_rows, b_cols]
         (dy, dx), score = best_near(overlap_scores(a, b, tile), near, radius)
         if score >= MIN_SCORE and (best is None or score > best.score):
             best = Registration(first, second, (dy + shift_y, dx + shift_x), score)
@@ -234,15 +245,16 @@ class Blend:
 
 
 def composite(
-    frames: Sequence[np.ndarray], positions_px: np.ndarray, factor: int
+    frames: Arrays, positions_px: np.ndarray, factor: int
 ) -> tuple[np.ndarray, tuple[float, float]]:
     """The ``(C, H, W)`` frames, at ``(top, left)`` ``positions_px``, shrunk by ``factor`` and
     blended into one image, and the ``(top, left)`` of its corner in the frames' pixels."""
     corner = positions_px.min(axis=0)
     placed = positions_px - corner
     reach = placed.max(axis=0)
-    tile = (frames[0].shape[-2], frames[0].shape[-1])
-    blend = Blend(frames[0].shape[0], tile, (float(reach[0]), float(reach[1])), factor)
-    for frame, (y, x) in zip(frames, placed, strict=True):
-        blend.add(frame, float(y), float(x))
+    first = frames[0]
+    tile = (first.shape[-2], first.shape[-1])
+    blend = Blend(first.shape[0], tile, (float(reach[0]), float(reach[1])), factor)
+    for index, (y, x) in enumerate(placed):
+        blend.add(frames[index], float(y), float(x))
     return blend.image(), (float(corner[0]), float(corner[1]))

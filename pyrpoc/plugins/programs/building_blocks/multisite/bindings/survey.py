@@ -74,7 +74,7 @@ class SurveyOutputs:
 
     def __init__(self, ctx: RunContext):
         self.ctx = ctx
-        self.tiles = ctx.output("survey", SurveyOutput)
+        self.survey = ctx.output("survey", SurveyOutput)
         self.events = ctx.output("log", SurveyLogOutput)
 
     def log(self, event: SurveyEvent) -> None:
@@ -82,13 +82,16 @@ class SurveyOutputs:
         self.ctx.status(event.text())
 
     def plan(self, tiles: tuple[MosaicTile, ...], um_per_px: float) -> None:
-        self.tiles.plan(tiles, um_per_px)
+        self.survey.plan(tiles, um_per_px)
 
     def add_tile(self, frame: np.ndarray, channels: Sequence[str], taken: SurveyTile) -> None:
-        self.tiles.add_tile(frame, channels, taken)
+        self.survey.add_tile(frame, channels, taken)
+
+    def tiles(self) -> SurveyOutput:
+        return self.survey
 
     def finish(self, finding: SurveyFinding, overview: Overview) -> None:
-        self.tiles.finish(finding, overview.planes, overview.placement)
+        self.survey.finish(finding, overview.planes, overview.placement)
 
 
 def run_survey(ctx: RunContext, scope: Microscope, overscan: tuple[int, int]) -> None:

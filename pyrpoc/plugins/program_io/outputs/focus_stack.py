@@ -9,7 +9,6 @@ from pathlib import Path
 
 from pyrpoc.core.program_output import program_output_registry
 from pyrpoc.core.recording import Recording
-from pyrpoc.utils.file_formats.tiff import read_pages
 
 from .image import ImageOutput
 
@@ -79,7 +78,7 @@ class FocusStackOutput(ImageOutput):
         output = cls(name=name, recording=recording, root=None)
         channels = {key: path for key, path in files.items() if key != SEARCH_KEY}
         if channels:
-            output.fill(read_pages(channels), list(channels))
+            output.restore(channels)
         if SEARCH_KEY in files:
             search = json.loads(files[SEARCH_KEY].read_text(encoding="utf-8"))
             output.steps = [

@@ -14,8 +14,10 @@ import numpy as np
 
 from pyrpoc.core.program_output import program_output_registry
 from pyrpoc.core.recording import Recording
-from pyrpoc.utils.file_formats.tiff import append_pages, channel_paths, read_pages
+from pyrpoc.utils.file_formats.tiff import channel_paths
 
+from .building_blocks.array_stack import ArrayStore, HeldArrays, stored
+from .building_blocks.tiff_pages import ChannelPages, pages_of_channels
 from .image import ImageOutput
 
 # The ``paths`` keys of the grid and of each overview channel, beside one key per channel.
@@ -58,31 +60,37 @@ class MosaicOutput(ImageOutput):
         super().__init__(name=name, recording=recording, root=root)
         self.tiles: tuple[MosaicTile, ...] = ()
         self.um_per_px = 0.0
-        self.overview_planes: np.ndarray | None = None
+        # The side of one field in pixels, set by the first tile.
+        self.field_pixels = 0
+        # Holds the overview alone, once stitched; kept where the tiles are.
+        self.overview_store: ArrayStore = HeldArrays()
         self.placement: Placement | None = None
 
     def plan(self, tiles: tuple[MosaicTile, ...], um_per_px: float) -> None:
         """Set the grid and the pixel size, before any image is added."""
         with self.lock:
-            if self.arrays:
+            if len(self.store):
                 raise ValueError(f"{self.name} already holds images; plan it first")
             self.tiles, self.um_per_px = tiles, um_per_px
             self.write_grid()
         self.changed()
 
     def add(self, array: np.ndarray, channels: Sequence[str]) -> None:
-        if len(self) >= len(self.tiles):
-            raise ValueError(f"{self.name} has {len(self.tiles)} tiles, all imaged")
+        with self.lock:
+            if len(self) >= len(self.tiles):
+                raise ValueError(f"{self.name} has {len(self.tiles)} tiles, all imaged")
+            if not len(self):
+                self.field_pixels = array.shape[-1]
         super().add(array, channels)
 
     def stitched(self, overview: np.ndarray, placement: Placement) -> None:
         """Take the ``(C, H, W)`` overview the tiles were stitched into, lying at
         ``placement``."""
-        planes = np.ascontiguousarray(overview, dtype=np.float32)
         with self.lock:
-            self.overview_planes, self.placement = planes, placement
             if self.root is not None:
-                self.write_overview(self.root, planes)
+                self.overview_store = self.overview_in(self.root)
+            self.overview_store.append(stored(overview))
+            self.placement = placement
             self.write_grid()
         self.changed()
 
@@ -93,9 +101,10 @@ class MosaicOutput(ImageOutput):
     def overview(self) -> tuple[np.ndarray, Placement]:
         """The overview and where it lies, which a finished mosaic always holds."""
         with self.lock:
-            if self.overview_planes is None or self.placement is None:
+            if self.placement is None:
                 raise ValueError(f"{self.name} was not finished, so it has no overview")
-            return self.overview_planes, self.placement
+            store, placement = self.overview_store, self.placement
+        return store[0].astype(np.float32, copy=False), placement
 
     def tile_corner(self, index: int) -> tuple[float, float]:
         """The dish position (left, top) of tile ``index``'s top-left pixel, where the stage
@@ -105,19 +114,14 @@ class MosaicOutput(ImageOutput):
         return tile.x_um - half, tile.y_um - half
 
     @property
-    def field_pixels(self) -> int:
-        """The side of one field, in pixels: one tile's width."""
-        return self[0].shape[-1]
-
-    @property
     def field_um(self) -> float:
         """The side of one field, in µm."""
         return self.field_pixels * self.um_per_px
 
     @property
     def nbytes(self) -> int:
-        extra = 0 if self.overview_planes is None else self.overview_planes.nbytes
-        return super().nbytes + extra
+        with self.lock:
+            return super().nbytes + self.overview_store.nbytes
 
     def save_to(self, root: Path) -> None:
         with self.lock:
@@ -125,8 +129,16 @@ class MosaicOutput(ImageOutput):
             self.root = root
             self.write_grid()
             super().save_to(root)
-            if self.overview_planes is not None:
-                self.write_overview(root, self.overview_planes)
+            if self.placement is not None:
+                saved = self.overview_in(root)
+                saved.append(self.overview_store[0])
+                self.overview_store = saved
+
+    def overview_in(self, root: Path) -> ChannelPages:
+        stem = root.with_name(f"{root.name}_{self.name}_overview")
+        pages = ChannelPages(channel_paths(stem, self.channels))
+        self.paths |= {f"{OVERVIEW_PREFIX}{label}": path for label, path in pages.files.items()}
+        return pages
 
     def write_grid(self) -> None:
         if self.root is None:
@@ -139,12 +151,6 @@ class MosaicOutput(ImageOutput):
         }
         path.write_text(json.dumps(grid, indent=2), encoding="utf-8")
         self.paths[GRID_KEY] = path
-
-    def write_overview(self, root: Path, planes: np.ndarray) -> None:
-        stem = root.with_name(f"{root.name}_{self.name}_overview")
-        files = channel_paths(stem, self.channels)
-        append_pages(files, planes)
-        self.paths |= {f"{OVERVIEW_PREFIX}{label}": path for label, path in files.items()}
 
     @classmethod
     def load(cls: type[M], *, name: str, recording: Recording, files: dict[str, Path]) -> M:
@@ -161,11 +167,12 @@ class MosaicOutput(ImageOutput):
             if key.startswith(OVERVIEW_PREFIX)
         }
         if overview:
-            (output.overview_planes,) = read_pages(overview)
+            output.overview_store = pages_of_channels(overview)
             output.placement = Placement(**grid["placement"])
         channels = {key: path for key, path in files.items() if cls.names_channel(key)}
         if channels:
-            output.fill(read_pages(channels), list(channels))
+            output.restore(channels)
+            output.field_pixels = output[0].shape[-1]
         return output
 
     @classmethod
