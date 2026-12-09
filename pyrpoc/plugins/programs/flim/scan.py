@@ -13,7 +13,12 @@ from nidaqmx.constants import AcquisitionType, Signal
 from pyrpoc.plugins.devices import DAQ, DaqError, Galvo
 from pyrpoc.plugins.programs.building_blocks.settings import ScanGeometry, TriggerLines
 
-from ..building_blocks.functions.daq_tasks import clock_galvos, play, scan_timeout
+from ..building_blocks.functions.daq_tasks import (
+    clock_galvos,
+    galvo_channels,
+    play,
+    scan_timeout,
+)
 from ..building_blocks.functions.galvo_raster import raster_waveform
 
 
@@ -51,7 +56,7 @@ def flim_scan(
     total = waveform.shape[1]
     try:
         with nx.Task() as galvos, nx.Task() as pixel_clock:
-            clock_galvos(galvos, device, galvo, sample_rate_hz, total)
+            clock_galvos(galvos, device, galvo_channels(galvo), sample_rate_hz, total)
             galvos.export_signals.export_signal(
                 Signal.START_TRIGGER, f"/{device}/PFI{triggers.frame_trigger_pfi}"
             )

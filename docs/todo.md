@@ -4,5 +4,5 @@ AGENT: do not write here
 1. Look at how checks work - are they consolidated?
 
 ### Actual list
-1. Finish autonomous implementation
-2. Dual galvo clean implementatio
+1. Fix program inputs and outputs spaghetti code: disorganization of files, file loading parameters in and editing those parameters getting rid of the file name, tethering of how things are displayed to how they are stored, consolidation of what program inputs need, etc.
+2. File saving cleanup - need to be able to stream to a file to use callum camera and possibly other file formats. 

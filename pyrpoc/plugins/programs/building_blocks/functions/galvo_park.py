@@ -6,23 +6,23 @@ import nidaqmx as nx
 import nidaqmx.errors
 
 from pyrpoc.core.program_input import ProgramInputs
-from pyrpoc.plugins.devices import DAQ, DaqError, Galvo
+from pyrpoc.plugins.devices import DAQ, DaqError
 from pyrpoc.plugins.program_io.inputs import GALVO_TARGET, PixelPick, Point
 
 from ..settings import ScanGeometry
-from .daq_tasks import add_galvo_channels
+from .daq_tasks import add_ao_channels
 
 
-def park_galvos(daq: DAQ, galvo: Galvo, point: Point) -> None:
-    """Move the galvos to ``point`` and leave them there."""
+def park_galvos(daq: DAQ, ao_channels: tuple[int, ...], volts: tuple[float, ...]) -> None:
+    """Move ``ao_channels`` to ``volts``, one each, and leave them there."""
     # An un-clocked task, so the write is one on-demand sample per channel. Closing the task frees
     # the AO channels for the next scan; the card holds its last written voltage, so the mirrors
     # stay parked after the run ends.
     try:
         with nx.Task() as task:
-            add_galvo_channels(task, daq.config.device_name, galvo)
+            add_ao_channels(task, daq.config.device_name, ao_channels)
             # One sample per channel, so write() auto-starts.
-            task.write([point.fast_v, point.slow_v])
+            task.write(list(volts))
     except nidaqmx.errors.Error as exc:
         raise DaqError(f"could not park the galvos: {exc}") from exc
 

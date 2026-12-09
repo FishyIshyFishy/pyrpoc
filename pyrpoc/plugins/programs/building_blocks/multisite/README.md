@@ -25,6 +25,8 @@ A multisite program subclasses one of four bases in `bindings/programs.py`:
 
 "Reads" are program inputs too (`CALIBRATION`, `SURVEY`), with no card: the engine sets each to the newest output of its type in the save folder whose run completed, so a step stopped partway is never read. Each base also declares the inputs its stage reads, with their cards, and `run`s its stage. A program adds its devices, its own inputs (extending the base's `inputs`, `cards` and `fixed`), and where it is listed. Two programs of a kind therefore always read, fill and refuse the same things, so a panel can rely on what every multisite program publishes.
 
+Outside the pipeline, the root also exports `calibrate` and its `CalibrationSink`, so a program can calibrate any scanner against the stage with a `RigMicroscope` on that scanner's AO channels (the dual galvo's coregistration does, once per scanner), with `axes_swapped` to find first whether the scanner's fast axis follows the stage's y, which `calibrate` cannot measure, and `CalibrationError`, which both raise. It exports `structure`, `view_shift`, `overlap_scores` and `best_near` from `analysis/` for registering such a scanner's own images.
+
 ## Layers
 Each layer imports only the layers below it. `uv run lint-imports` enforces this.
 

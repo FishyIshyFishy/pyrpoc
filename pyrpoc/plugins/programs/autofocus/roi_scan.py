@@ -14,7 +14,7 @@ from pyrpoc.plugins.devices import DAQ, Galvo
 from pyrpoc.plugins.program_io.inputs import AI_CHANNELS, CENTER_REGION_FRACTION, MASKS
 from pyrpoc.plugins.programs.building_blocks.settings import AiRange, ScanGeometry, rate_hz
 
-from ..building_blocks.functions.daq_tasks import acquire
+from ..building_blocks.functions.daq_tasks import acquire, galvo_channels
 from ..building_blocks.functions.galvo_raster import ai_labels, pixel_samples
 from ..building_blocks.functions.roi_scan import (
     Box,
@@ -64,7 +64,7 @@ class RoiRaster:
     # Built once: the region does not move between z.
 
     daq: DAQ
-    galvo: Galvo
+    ao_channels: tuple[int, ...]
     channels: tuple[int, ...]
     scan: ScanGeometry
     sample_rate_hz: float
@@ -85,7 +85,7 @@ class RoiRaster:
         box = Box.around(spans)
         return cls(
             ctx.devices[DAQ],
-            ctx.devices[Galvo],
+            galvo_channels(ctx.devices[Galvo]),
             ctx.inputs[AI_CHANNELS],
             scan,
             sample_rate_hz,
@@ -105,7 +105,7 @@ class RoiRaster:
         """One region scan as a ``(C, H, W)`` frame of the bounding box."""
         raw = acquire(
             self.daq,
-            self.galvo,
+            self.ao_channels,
             self.channels,
             self.waveform,
             {},

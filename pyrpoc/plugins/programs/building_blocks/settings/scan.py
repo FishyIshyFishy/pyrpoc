@@ -131,11 +131,15 @@ class ScanGeometry:
         """The scanned columns that are displayed, between the overscan."""
         return slice(self.extra_left, self.extra_left + self.x_pixels)
 
+    @property
+    def fast_step(self) -> float:
+        """Fast-axis volts from one column to the next."""
+        return 2.0 * self.fast_axis_amplitude / self.x_pixels
+
     def fast_volts(self, columns: np.ndarray) -> np.ndarray:
         """Fast-axis volts at displayed ``columns``, where columns left of 0 or
         past ``x_pixels`` are overscan at the same pitch."""
-        fast_step = 2.0 * self.fast_axis_amplitude / self.x_pixels
-        return self.fast_axis_offset - self.fast_axis_amplitude + columns * fast_step
+        return self.fast_axis_offset - self.fast_axis_amplitude + columns * self.fast_step
 
     def slow_volts(self, rows: np.ndarray) -> np.ndarray:
         """Slow-axis volts at displayed ``rows``."""
