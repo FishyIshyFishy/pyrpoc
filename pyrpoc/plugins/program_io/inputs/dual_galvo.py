@@ -104,7 +104,8 @@ COREGISTRATION_FILE = declare(
     "coregistration_file",
     CoregistrationFileField(
         "Calibration File",
-        "Fill the values below from a calibration file. Editing them afterwards keeps this name.",
+        "Fill the values below from a calibration file, or type them in. Editing any of them "
+        "clears this name, since they no longer match the file.",
         targets=(
             SECONDARY_SCALE_FAST,
             SECONDARY_SCALE_SLOW,
