@@ -46,8 +46,7 @@ class DualGalvoImaging(Program):
     ]
     # MASKS has no row: masks are drawn and edited in a Mask Editor.
     cards = {
-        # Every volt entered is the primary's; the secondary follows through the coregistration.
-        "Scan (Primary Volts)": (SCAN_SCANNERS, *SCAN_GEOMETRY_INPUTS),
+        "Scan": (SCAN_SCANNERS, *SCAN_GEOMETRY_INPUTS),
         "Scanner Coregistration": COREGISTRATION_INPUTS,
         "Frames": (NUM_FRAMES,),
         "DAQ": (SAMPLE_RATE_MHZ, AI_MIN_V, AI_MAX_V, AI_CHANNELS),
