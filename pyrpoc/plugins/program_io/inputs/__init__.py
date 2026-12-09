@@ -26,6 +26,8 @@ from .multisite import (
 )
 from .scan import (
     AI_CHANNELS,
+    AI_MAX_V,
+    AI_MIN_V,
     CENTER_REGION_FRACTION,
     DWELL_TIME_US,
     EXTRA_LEFT,
@@ -68,6 +70,8 @@ from .values.units import UnitsField
 
 __all__ = [
     "AI_CHANNELS",
+    "AI_MAX_V",
+    "AI_MIN_V",
     "CALIBRATION",
     "CAMERA_BINNED",
     "CAMERA_EXPOSURE_MS",

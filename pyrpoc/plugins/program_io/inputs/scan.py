@@ -1,5 +1,6 @@
-"""The program inputs of a scan: the beam's path and pixels, the DAQ's rate and lines, the
-region scanned when no mask is drawn, the mosaic grid, frames per run, and the focus search."""
+"""The program inputs of a scan: the beam's path and pixels, the DAQ's rate, input range and
+lines, the region scanned when no mask is drawn, the mosaic grid, frames per run, and the focus
+search."""
 
 from __future__ import annotations
 
@@ -53,6 +54,21 @@ SAMPLE_RATE_MHZ = float_input(
     maximum=5.0,
     step=0.1,
     tooltip="DAQ AO sample rate in MHz; the FLIM pixel clock divides down from it",
+)
+# The defaults are nidaqmx's own for an analog voltage input.
+AI_MIN_V = float_input(
+    "ai_min_v",
+    "AI Min (V)",
+    -5.0,
+    step=0.5,
+    tooltip="The lowest voltage the analog inputs expect; the DAQ picks its input range from it",
+)
+AI_MAX_V = float_input(
+    "ai_max_v",
+    "AI Max (V)",
+    5.0,
+    step=0.5,
+    tooltip="The highest voltage the analog inputs expect; the DAQ picks its input range from it",
 )
 AI_CHANNELS = channels_input(
     "ai_channels",
