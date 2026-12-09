@@ -7,6 +7,25 @@ from __future__ import annotations
 
 from .camera import CAMERA_BINNED, CAMERA_EXPOSURE_MS, CAMERA_GAIN_PCT
 from .drawn import GALVO_TARGET, MASK_LINES, MASKS, PICK
+from .dual_galvo import (
+    BOTH,
+    COREGISTRATION_FILE,
+    PINPOINT_SCANNERS,
+    PRIMARY,
+    SCAN_SCANNERS,
+    SECONDARY,
+    SECONDARY_CENTRE_FAST_V,
+    SECONDARY_CENTRE_SLOW_V,
+    SECONDARY_EXTRA_LEFT_FACTOR,
+    SECONDARY_FAST_LAG_US,
+    SECONDARY_FLIP_FAST,
+    SECONDARY_FLIP_SLOW,
+    SECONDARY_OFFSET_FAST_V,
+    SECONDARY_OFFSET_SLOW_V,
+    SECONDARY_SCALE_FAST,
+    SECONDARY_SCALE_SLOW,
+    SECONDARY_SWAP_AXES,
+)
 from .multisite import (
     CALIBRATION,
     DURATION_MIN,
@@ -62,6 +81,7 @@ from .spectroscopy import (
     T0_SAMPLES,
     T1_SAMPLES,
 )
+from .values.coregistration_file import CoregistrationFileField
 from .values.mask import Mask, MasksField, thumbnail
 from .values.mask_line import MaskLine, lines_for
 from .values.pixel_pick import PickField, PixelPick
@@ -72,6 +92,7 @@ __all__ = [
     "AI_CHANNELS",
     "AI_MAX_V",
     "AI_MIN_V",
+    "BOTH",
     "CALIBRATION",
     "CAMERA_BINNED",
     "CAMERA_EXPOSURE_MS",
@@ -79,6 +100,7 @@ __all__ = [
     "CCD_EXPOSURE_S",
     "CCD_FRAMES_TO_AVERAGE",
     "CENTER_REGION_FRACTION",
+    "COREGISTRATION_FILE",
     "DELAY_START_UM",
     "DELAY_STEPS",
     "DELAY_STOP_UM",
@@ -105,9 +127,24 @@ __all__ = [
     "NUM_FRAMES",
     "PERIOD_S",
     "PICK",
+    "PINPOINT_SCANNERS",
     "PIXEL_CLOCK_CTR",
     "PIXEL_CLOCK_PFI",
+    "PRIMARY",
     "SAMPLE_RATE_MHZ",
+    "SCAN_SCANNERS",
+    "SECONDARY",
+    "SECONDARY_CENTRE_FAST_V",
+    "SECONDARY_CENTRE_SLOW_V",
+    "SECONDARY_EXTRA_LEFT_FACTOR",
+    "SECONDARY_FAST_LAG_US",
+    "SECONDARY_FLIP_FAST",
+    "SECONDARY_FLIP_SLOW",
+    "SECONDARY_OFFSET_FAST_V",
+    "SECONDARY_OFFSET_SLOW_V",
+    "SECONDARY_SCALE_FAST",
+    "SECONDARY_SCALE_SLOW",
+    "SECONDARY_SWAP_AXES",
     "SLOW_AXIS_AMPLITUDE",
     "SLOW_AXIS_OFFSET",
     "SURVEY",
@@ -125,6 +162,7 @@ __all__ = [
     "X_TILES",
     "Y_PIXELS",
     "Y_TILES",
+    "CoregistrationFileField",
     "Mask",
     "MaskLine",
     "MasksField",

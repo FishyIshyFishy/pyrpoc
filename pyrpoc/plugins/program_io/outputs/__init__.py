@@ -48,6 +48,11 @@ from .loop_log import LoopLogOutput
 from .loop_view import LoopFold, LoopView, QueueEntry, Series, UnitState, UnitView
 from .mosaic import MosaicOutput, MosaicTile, Placement
 from .samples import SamplesOutput
+from .scanner_coregistration import (
+    ScannerCoregistration,
+    ScannerCoregistrationOutput,
+    read_parameters,
+)
 from .spectrum import SpectrumOutput
 from .spectrum_series import SpectrumSeriesOutput
 from .survey import (
@@ -153,6 +158,9 @@ __all__ = [
     "MosaicOutput",
     "MosaicTile",
     "SamplesOutput",
+    "ScannerCoregistration",
+    "ScannerCoregistrationOutput",
+    "read_parameters",
     "SpectrumOutput",
     "SpectrumSeriesOutput",
 ]

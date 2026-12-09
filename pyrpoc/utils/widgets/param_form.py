@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any
 
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import (
@@ -20,7 +20,7 @@ from pyrpoc.core.device import Device, DeviceConfig, config_fields
 from pyrpoc.core.program_input import Field, ParameterError, ProgramInput
 
 from .cards import BaseCardWidget
-from .editors import Editor, build_editor
+from .editors import Editor, FieldValues, build_editor
 from .flow_grid import FlowGrid
 
 # The narrowest a field and its label are given before the grid drops to fewer columns.
@@ -43,16 +43,6 @@ def input_form_section(label: str, inputs: Sequence[ProgramInput[Any]]) -> FormS
 def config_form_section(cls: type[DeviceConfig]) -> FormSection:
     """A form section showing every field of a device configuration, keyed by field name."""
     return FormSection("", tuple(config_fields(cls)))
-
-
-class FormValues(Protocol):
-    """Where a form reads and writes its values, by key."""
-
-    def get(self, key: str) -> Any: ...
-
-    def set(self, key: str, value: Any) -> None:
-        """Store ``value``, raising ``ParameterError`` if its rules refuse it."""
-        ...
 
 
 class ConfigValues:
@@ -79,7 +69,7 @@ class ParamForm(QWidget):
     def __init__(
         self,
         form_sections: Sequence[FormSection],
-        values: FormValues,
+        values: FieldValues,
         parent: QWidget,
         *,
         cards: bool,

@@ -29,9 +29,13 @@ FieldT = TypeVar("FieldT", bound=Field)
 
 
 class FieldValues(Protocol):
-    """The values a form shows, by key."""
+    """Where a form reads and writes its values, by key."""
 
     def get(self, key: str) -> Any: ...
+
+    def set(self, key: str, value: Any) -> None:
+        """Store ``value``, raising ``ParameterError`` if its rules refuse it."""
+        ...
 
 
 @dataclass
