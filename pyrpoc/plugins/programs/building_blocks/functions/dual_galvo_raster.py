@@ -12,6 +12,7 @@ from dataclasses import replace
 import numpy as np
 
 from pyrpoc.core.program import RunContext
+from pyrpoc.core.program_input import InputReader
 from pyrpoc.plugins.devices import DAQ, DualGalvo
 from pyrpoc.plugins.program_io.inputs import (
     AI_CHANNELS,
@@ -118,6 +119,19 @@ def scan_beyond_limit(
         corners = swept_corners(scan, coregistration.secondary_lead_in(scan), lag_v)
         needs += beyond_limit("secondary", "scan", *coregistration.secondary_volts(*corners))
     return needs
+
+
+def run_beyond_limit(inputs: InputReader) -> list[str]:
+    """What a dual galvo scan of ``inputs`` needs to stay within the AO range."""
+    scan = ScanGeometry.from_inputs(inputs)
+    sample_rate_hz = rate_hz(inputs)
+    return scan_beyond_limit(
+        scan,
+        Coregistration.from_inputs(inputs),
+        Scanners.named(inputs[SCAN_SCANNERS]),
+        pixel_samples(scan.dwell_time_us, sample_rate_hz),
+        sample_rate_hz,
+    )
 
 
 def dual_raster(

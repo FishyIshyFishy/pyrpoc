@@ -10,6 +10,9 @@ from pyrpoc.core.program import program_registry
 from .autofocus.program import Autofocus
 from .brightfield.program import Brightfield
 from .confocal.program import Confocal
+from .dual_galvo_calibration.program import DualGalvoCalibration
+from .dual_galvo_imaging.program import DualGalvoImaging
+from .dual_galvo_pinpoint.program import DualGalvoPinpoint
 from .flim.program import FLIM
 from .galvo_calibration.program import GalvoCalibrationProgram
 from .galvo_pinpoint.program import GalvoPinpoint
@@ -38,4 +41,7 @@ __all__ = [
     "GalvoCalibrationProgram",
     "Survey",
     "LongitudinalMonitor",
+    "DualGalvoImaging",
+    "DualGalvoPinpoint",
+    "DualGalvoCalibration",
 ]

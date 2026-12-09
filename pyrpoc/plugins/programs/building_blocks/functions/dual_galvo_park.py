@@ -5,9 +5,15 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyrpoc.core.program_input import ParameterError, ProgramInputs
+from pyrpoc.core.program_input import InputReader, ParameterError, ProgramInputs
 from pyrpoc.plugins.devices import DAQ, DualGalvo
-from pyrpoc.plugins.program_io.inputs import GALVO_TARGET, SCAN_SCANNERS, PixelPick, Point
+from pyrpoc.plugins.program_io.inputs import (
+    GALVO_TARGET,
+    PINPOINT_SCANNERS,
+    SCAN_SCANNERS,
+    PixelPick,
+    Point,
+)
 from pyrpoc.plugins.programs.building_blocks.settings import (
     Coregistration,
     ScanGeometry,
@@ -43,10 +49,11 @@ def park_scanners(
     park_galvos(daq, channels, parked_volts(target, scanners, coregistration))
 
 
-def park_beyond_limit(
-    target: Point, scanners: Scanners, coregistration: Coregistration
-) -> list[str]:
-    """What each driven scanner needs for ``target`` to be within the AO range."""
+def park_beyond_limit(inputs: InputReader) -> list[str]:
+    """What each scanner ``inputs`` park needs for their target to be within the AO range."""
+    target = inputs[GALVO_TARGET]
+    scanners = Scanners.named(inputs[PINPOINT_SCANNERS])
+    coregistration = Coregistration.from_inputs(inputs)
     needs = []
     if scanners.primary:
         needs += beyond_limit(
