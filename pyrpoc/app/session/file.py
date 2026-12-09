@@ -3,6 +3,7 @@ it lives in."""
 
 from __future__ import annotations
 
+import importlib.metadata
 import json
 import logging
 import os
@@ -13,10 +14,6 @@ from typing import Any
 from pyrpoc.core.program_input import ParameterError
 
 log = logging.getLogger(__name__)
-
-# Bump when the shape changes, do not read previous sessions
-# TODO: perhaps some sort of backwards compat here would be good? Low priority.
-SCHEMA_VERSION = 11
 
 # What malformed session JSON raises on its way into the application.
 BAD_STATE = (KeyError, TypeError, ValueError, ParameterError)
@@ -73,9 +70,14 @@ class ScreenState:
     ads_layout: str | None = None
 
 
+def installed_version() -> str:
+    return importlib.metadata.version("pyrpoc")
+
+
 @dataclass
 class SessionState:
-    schema_version: int = SCHEMA_VERSION
+    # A session is only read back by the release that wrote it, so an update starts fresh.
+    pyrpoc_version: str = field(default_factory=installed_version)
     working: WorkingState = field(default_factory=WorkingState)
     screen: ScreenState = field(default_factory=ScreenState)
 
@@ -93,7 +95,7 @@ class SessionFile:
         self.path = path
 
     def load(self) -> SessionState:
-        """The saved session, or defaults if there is none of the current version."""
+        """The saved session, or defaults if there is none from the installed release."""
         # A corrupt file is logged rather than blocking launch.
         if not self.path.exists():
             return SessionState()
@@ -102,7 +104,8 @@ class SessionFile:
         except (OSError, ValueError):
             log.warning("could not read %s; starting fresh", self.path, exc_info=True)
             return SessionState()
-        if not isinstance(raw, dict) or raw.get("schema_version") != SCHEMA_VERSION:
+        if not isinstance(raw, dict) or raw.get("pyrpoc_version") != installed_version():
+            log.info("%s is from another pyrpoc release; starting fresh", self.path)
             return SessionState()
         try:
             return decode(raw)
