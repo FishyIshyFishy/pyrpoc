@@ -11,7 +11,7 @@ from pyrpoc.plugins.devices import DAQ, Galvo
 from pyrpoc.plugins.program_io.inputs import AI_CHANNELS, MASK_LINES, MASKS, lines_for
 from pyrpoc.plugins.programs.building_blocks.settings import AiRange, ScanGeometry, rate_hz
 
-from .daq_tasks import acquire
+from .daq_tasks import acquire, galvo_channels
 from .mask_ttl import mask_ttl
 
 
@@ -45,7 +45,7 @@ class Raster:
     # first.
 
     daq: DAQ
-    galvo: Galvo
+    ao_channels: tuple[int, ...]
     channels: tuple[int, ...]
     scan: ScanGeometry
     sample_rate_hz: float
@@ -66,7 +66,7 @@ class Raster:
         waveform = raster_waveform(scan, samples_per_pixel)
         return cls(
             daq,
-            ctx.devices[Galvo],
+            galvo_channels(ctx.devices[Galvo]),
             ctx.inputs[AI_CHANNELS],
             scan,
             sample_rate_hz,
@@ -85,7 +85,7 @@ class Raster:
         with the overscan columns dropped."""
         raw = acquire(
             self.daq,
-            self.galvo,
+            self.ao_channels,
             self.channels,
             self.waveform,
             self.ttl,

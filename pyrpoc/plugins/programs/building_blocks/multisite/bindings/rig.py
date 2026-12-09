@@ -7,7 +7,7 @@ import time
 import numpy as np
 
 from pyrpoc.core.program import RunContext
-from pyrpoc.plugins.devices import DAQ, Galvo, PriorStage
+from pyrpoc.plugins.devices import DAQ, PriorStage
 from pyrpoc.plugins.program_io.inputs import AI_CHANNELS
 from pyrpoc.plugins.programs.building_blocks.settings import AiRange, ScanGeometry, rate_hz
 
@@ -18,10 +18,10 @@ from ..interfaces.microscope import DigitalLine
 class RigMicroscope:
     """The rig a run claimed: rasters are built once per scan geometry and kept."""
 
-    def __init__(self, ctx: RunContext):
+    def __init__(self, ctx: RunContext, ao_channels: tuple[int, ...]):
         self.ctx = ctx
         self.daq = ctx.devices[DAQ]
-        self.galvo = ctx.devices[Galvo]
+        self.ao_channels = ao_channels
         self.stage = ctx.devices[PriorStage]
         self.sample_rate_hz = rate_hz(ctx.inputs)
         self.ai_range = AiRange.from_inputs(ctx.inputs)
@@ -42,7 +42,7 @@ class RigMicroscope:
             ttl = {f"{device}/port{each.port}/line{each.line}": high for each in lines}
             self.rasters[key] = Raster(
                 self.daq,
-                self.galvo,
+                self.ao_channels,
                 self.channels,
                 scan,
                 self.sample_rate_hz,

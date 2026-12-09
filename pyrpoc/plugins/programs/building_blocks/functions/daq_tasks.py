@@ -22,16 +22,25 @@ from pyrpoc.plugins.programs.building_blocks.settings import AiRange
 TIMEOUT_MARGIN_S = 5.0
 
 
-def add_galvo_channels(task: nx.Task, device_name: str, galvo: Galvo) -> None:
-    task.ao_channels.add_ao_voltage_chan(f"{device_name}/ao{galvo.config.fast_ao}")
-    task.ao_channels.add_ao_voltage_chan(f"{device_name}/ao{galvo.config.slow_ao}")
+def galvo_channels(galvo: Galvo) -> tuple[int, int]:
+    """The galvo's ``(fast, slow)`` AO channel numbers."""
+    return (galvo.config.fast_ao, galvo.config.slow_ao)
+
+
+def add_ao_channels(task: nx.Task, device_name: str, ao_channels: tuple[int, ...]) -> None:
+    for index in ao_channels:
+        task.ao_channels.add_ao_voltage_chan(f"{device_name}/ao{index}")
 
 
 def clock_galvos(
-    task: nx.Task, device_name: str, galvo: Galvo, sample_rate_hz: float, total_samples: int
+    task: nx.Task,
+    device_name: str,
+    ao_channels: tuple[int, ...],
+    sample_rate_hz: float,
+    total_samples: int,
 ) -> None:
-    """The galvo channels on a finite sample clock of their own."""
-    add_galvo_channels(task, device_name, galvo)
+    """The AO channels on a finite sample clock of their own."""
+    add_ao_channels(task, device_name, ao_channels)
     task.timing.cfg_samp_clk_timing(
         rate=sample_rate_hz, sample_mode=AcquisitionType.FINITE, samps_per_chan=total_samples
     )
@@ -101,14 +110,14 @@ def add_clocked_lines(
 
 def acquire(
     daq: DAQ,
-    galvo: Galvo,
-    channels: tuple[int, ...],
+    ao_channels: tuple[int, ...],
+    ai_channels: tuple[int, ...],
     waveform: np.ndarray,
     ttl: dict[str, np.ndarray],
     sample_rate_hz: float,
     ai_range: AiRange,
 ) -> np.ndarray:
-    """Play ``waveform`` on the galvos and read the analog inputs ``channels``, expecting
+    """Play ``waveform`` on ``ao_channels`` and read the analog inputs ``ai_channels``, expecting
     ``ai_range``, on its clock, with ``ttl`` on the digital lines: the raw ``(channels, samples)``
     stream."""
     device = daq.config.device_name
@@ -120,9 +129,9 @@ def acquire(
             if held:
                 stack.enter_context(held_lines(held))
             galvos = stack.enter_context(nx.Task())
-            clock_galvos(galvos, device, galvo, sample_rate_hz, total)
+            clock_galvos(galvos, device, ao_channels, sample_rate_hz, total)
             inputs = stack.enter_context(nx.Task())
-            for index in channels:
+            for index in ai_channels:
                 inputs.ai_channels.add_ai_voltage_chan(
                     f"{device}/ai{index}", min_val=ai_range.min_v, max_val=ai_range.max_v
                 )
@@ -140,15 +149,15 @@ def acquire(
 
 @contextmanager
 def sweeping(
-    daq: DAQ, galvo: Galvo, waveform: np.ndarray, sample_rate_hz: float
+    daq: DAQ, ao_channels: tuple[int, ...], waveform: np.ndarray, sample_rate_hz: float
 ) -> Iterator[float]:
-    """Loop ``waveform`` on the galvos until the block exits, yielding the
+    """Loop ``waveform`` on ``ao_channels`` until the block exits, yielding the
     ``time.monotonic()`` it started at."""
     # The card regenerates the waveform from its buffer, so the sweep never pauses between passes;
     # nothing is read.
     try:
         with nx.Task() as galvos:
-            add_galvo_channels(galvos, daq.config.device_name, galvo)
+            add_ao_channels(galvos, daq.config.device_name, ao_channels)
             galvos.timing.cfg_samp_clk_timing(
                 rate=sample_rate_hz,
                 sample_mode=AcquisitionType.CONTINUOUS,

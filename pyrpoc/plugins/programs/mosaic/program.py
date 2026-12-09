@@ -14,6 +14,7 @@ from pyrpoc.plugins.program_io.inputs import (
     SAMPLE_RATE_MHZ,
 )
 
+from ..building_blocks.functions.daq_tasks import galvo_channels
 from ..building_blocks.multisite import Microscope, MosaicProgram, RigMicroscope
 
 
@@ -48,7 +49,7 @@ class StageMosaic(MosaicProgram):
     }
 
     def microscope(self, ctx: RunContext) -> Microscope:
-        return RigMicroscope(ctx)
+        return RigMicroscope(ctx, galvo_channels(ctx.devices[Galvo]))
 
     def overscan(self, ctx: RunContext) -> tuple[int, int]:
         return (ctx.inputs[EXTRA_LEFT], ctx.inputs[EXTRA_RIGHT])

@@ -17,6 +17,7 @@ from pyrpoc.plugins.program_io.inputs import (
     TREATMENT_PORT,
 )
 
+from ..building_blocks.functions.daq_tasks import galvo_channels
 from ..building_blocks.multisite import (
     MONITOR_INPUTS,
     TREATMENT_INPUTS,
@@ -69,7 +70,7 @@ class LongitudinalMonitor(LoopProgram):
     ]
 
     def microscope(self, ctx: RunContext) -> Microscope:
-        return RigMicroscope(ctx)
+        return RigMicroscope(ctx, galvo_channels(ctx.devices[Galvo]))
 
     def overscan(self, ctx: RunContext) -> tuple[int, int]:
         return (ctx.inputs[EXTRA_LEFT], ctx.inputs[EXTRA_RIGHT])

@@ -6,6 +6,7 @@ from pyrpoc.core.program import RunContext, program_registry
 from pyrpoc.plugins.devices import DAQ, Galvo, PriorStage
 from pyrpoc.plugins.program_io.inputs import AI_CHANNELS, AI_MAX_V, AI_MIN_V, SAMPLE_RATE_MHZ
 
+from ..building_blocks.functions.daq_tasks import galvo_channels
 from ..building_blocks.multisite import CalibrationProgram, Microscope, RigMicroscope
 
 
@@ -20,4 +21,4 @@ class GalvoCalibrationProgram(CalibrationProgram):
     fixed = [*CalibrationProgram.fixed, SAMPLE_RATE_MHZ, AI_MIN_V, AI_MAX_V, AI_CHANNELS]
 
     def microscope(self, ctx: RunContext) -> Microscope:
-        return RigMicroscope(ctx)
+        return RigMicroscope(ctx, galvo_channels(ctx.devices[Galvo]))

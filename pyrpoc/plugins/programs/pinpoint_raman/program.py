@@ -10,6 +10,7 @@ from pyrpoc.plugins.program_io.outputs import SpectrumOutput
 from pyrpoc.plugins.programs.building_blocks.functions.ccd_read import spectrum_readout
 
 from ..building_blocks.functions.ccd_read import take_spectrum
+from ..building_blocks.functions.daq_tasks import galvo_channels
 from ..building_blocks.functions.galvo_park import aim_at_pixel, park_galvos
 from ..building_blocks.runners import ArmAndRun, Continuous, Single
 
@@ -47,5 +48,7 @@ class PinpointRaman(Program):
         ctx.status(f"parking at {point.fast_v:.3f} / {point.slow_v:.3f} V")
         # The DAQ is bound though ``devices`` does not name it: claims follow
         # ``backed_by``, and the mirrors are voltages on the card.
-        park_galvos(ctx.devices[DAQ], ctx.devices[Galvo], point)
+        park_galvos(
+            ctx.devices[DAQ], galvo_channels(ctx.devices[Galvo]), (point.fast_v, point.slow_v)
+        )
         take_spectrum(ctx, ctx.devices[AndorCCD], readout, "spectrum")

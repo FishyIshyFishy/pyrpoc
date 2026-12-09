@@ -33,7 +33,7 @@ from pyrpoc.plugins.programs.building_blocks.settings import (
 )
 
 from ..building_blocks.functions.ccd_read import configure_spectrum, read_spectrum
-from ..building_blocks.functions.daq_tasks import sweeping
+from ..building_blocks.functions.daq_tasks import galvo_channels, sweeping
 from ..building_blocks.functions.galvo_raster import pixel_samples
 from ..building_blocks.functions.roi_scan import (
     roi_region,
@@ -100,7 +100,9 @@ class RoiSpectralSeries(Program):
         configure_spectrum(ctx, ccd, readout, "spectrum")
         series = ctx.output("spectrum", SpectrumSeriesOutput)
         # The DAQ is bound though ``devices`` does not name it: claims follow ``backed_by``.
-        with sweeping(ctx.devices[DAQ], ctx.devices[Galvo], waveform, sample_rate_hz) as began:
+        with sweeping(
+            ctx.devices[DAQ], galvo_channels(ctx.devices[Galvo]), waveform, sample_rate_hz
+        ) as began:
             for _ in count_off(ctx, ctx.inputs[NUM_FRAMES], "spectrum"):
                 start = time.monotonic() - began
                 read_spectrum(ctx, ccd, readout, "spectrum")
