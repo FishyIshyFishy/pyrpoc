@@ -1,4 +1,4 @@
-"""``RigMicroscope``: the galvo, DAQ and Prior stage, as a ``Microscope``."""
+"""``RigMicroscope``: one scanner's AO channels, the DAQ and the Prior stage, as a Microscope."""
 
 from __future__ import annotations
 
