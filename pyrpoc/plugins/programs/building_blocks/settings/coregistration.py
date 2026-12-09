@@ -10,9 +10,16 @@ from typing import Any, TypeVar
 
 import numpy as np
 
-from pyrpoc.core.program_input import InputReader, ParameterError
+from pyrpoc.core.program_input import (
+    InputReader,
+    ParameterError,
+    ProgramInputs,
+    ProgramInputValues,
+)
 from pyrpoc.plugins.program_io.inputs import (
     COREGISTRATION_FILE,
+    PRIMARY,
+    SECONDARY,
     SECONDARY_EXTRA_LEFT_FACTOR,
     SECONDARY_FAST_LAG_US,
     SECONDARY_FLIP_FAST,
@@ -45,6 +52,19 @@ Volts = TypeVar("Volts", float, np.ndarray)
 
 
 @dataclass(frozen=True)
+class Scanners:
+    """Which of the two scanners a run drives."""
+
+    primary: bool
+    secondary: bool
+
+    @classmethod
+    def named(cls, choice: str) -> Scanners:
+        """The scanners a Primary, Secondary or Both choice names."""
+        return cls(choice != SECONDARY, choice != PRIMARY)
+
+
+@dataclass(frozen=True)
 class Coregistration:
     """Where the secondary points relative to the primary: per secondary channel, its volts per
     primary volt, its volts where the primary is at 0 V, and whether it runs the other way;
@@ -73,6 +93,13 @@ class Coregistration:
             flip_fast=values[SECONDARY_FLIP_FAST],
             flip_slow=values[SECONDARY_FLIP_SLOW],
             swap_axes=values[SECONDARY_SWAP_AXES],
+        )
+
+    @classmethod
+    def current(cls, inputs: ProgramInputs) -> Coregistration:
+        """The coregistration the program inputs hold now."""
+        return cls.from_inputs(
+            ProgramInputValues({each.key: inputs.get(each.key) for each in COREGISTRATION_VALUES})
         )
 
     @classmethod

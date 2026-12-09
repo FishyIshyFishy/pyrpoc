@@ -27,14 +27,20 @@ def ai_labels(channels: tuple[int, ...]) -> list[str]:
     return [f"ai{index}" for index in channels]
 
 
+def sweep_rows(scan: ScanGeometry, fast_axis: np.ndarray, samples_per_pixel: int) -> np.ndarray:
+    """The ``(fast, slow)`` AO rows for one frame: the fast axis sweeps ``fast_axis`` volts each
+    line, holding ``samples_per_pixel`` per step, while the slow axis steps line by line."""
+    slow_axis = scan.slow_volts(np.arange(scan.y_pixels))
+    fast_raster = np.tile(np.repeat(fast_axis, samples_per_pixel), scan.y_pixels)
+    slow_raster = np.repeat(slow_axis, len(fast_axis) * samples_per_pixel)
+    return np.vstack((fast_raster, slow_raster)).astype(np.float64)
+
+
 def raster_waveform(scan: ScanGeometry, samples_per_pixel: int) -> np.ndarray:
     """The ``(fast, slow)`` AO waveform for one frame: the fast axis sweeps the
     overscan-padded width each line, holding ``samples_per_pixel`` per pixel."""
-    fast_axis = scan.fast_volts(np.arange(-scan.extra_left, scan.x_pixels + scan.extra_right))
-    slow_axis = scan.slow_volts(np.arange(scan.y_pixels))
-    fast_raster = np.tile(np.repeat(fast_axis, samples_per_pixel), scan.y_pixels)
-    slow_raster = np.repeat(slow_axis, scan.total_x * samples_per_pixel)
-    return np.vstack((fast_raster, slow_raster)).astype(np.float64)
+    columns = np.arange(-scan.extra_left, scan.x_pixels + scan.extra_right)
+    return sweep_rows(scan, scan.fast_volts(columns), samples_per_pixel)
 
 
 @dataclass(frozen=True)
