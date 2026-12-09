@@ -138,6 +138,7 @@ class DataLibraryPanel(Panel):
         self.delete_action = QAction("Delete", self.tree)
         self.delete_action.setShortcut(QKeySequence.StandardKey.Delete)
         self.delete_action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.delete_action.setShortcutVisibleInContextMenu(False)
         self.delete_action.triggered.connect(self.delete_selected)
         self.tree.addAction(self.delete_action)
         return self.tree
@@ -164,12 +165,6 @@ class DataLibraryPanel(Panel):
         open_btn.setMenu(open_menu)
         open_btn.setToolTip("Load every recording in a folder, or one recording by its _meta.json.")
         row.addWidget(open_btn)
-        self.delete_btn = QPushButton("Delete", self)
-        self.delete_btn.setToolTip(
-            "Remove the selected entries from the library. Files already saved stay on disk."
-        )
-        self.delete_btn.clicked.connect(self.delete_selected)
-        row.addWidget(self.delete_btn)
         return row
 
     def rebuild(self) -> None:
@@ -446,15 +441,11 @@ class DataLibraryPanel(Panel):
         QMessageBox.warning(self, "Could Not Open Recording", message)
 
     def refresh_actions(self) -> None:
-        """An empty panel shows the backdrop and what can fill it, with no Delete
-        button to grey out."""
-        has_rows = bool(self.nodes)
+        """Show the memory total only when there are rows, and enable Delete only
+        when some are selected."""
         self.refresh_total()
-        self.total_label.setVisible(has_rows)
-        self.delete_btn.setVisible(has_rows)
-        has_selection = bool(self.selected_nodes())
-        self.delete_btn.setEnabled(has_selection)
-        self.delete_action.setEnabled(has_selection)
+        self.total_label.setVisible(bool(self.nodes))
+        self.delete_action.setEnabled(bool(self.selected_nodes()))
 
 
 def node_key(node: Node) -> str:
