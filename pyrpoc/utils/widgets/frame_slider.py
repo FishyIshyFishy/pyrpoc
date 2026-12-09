@@ -8,7 +8,8 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSlider, QWidget
 
 class FrameSlider(QWidget):
     """Picks one of ``count`` frames, numbered beside the slider. While it is on the last frame
-    it moves to each new one; anywhere else it stays put. Hidden while there is one frame."""
+    it moves to each new one; anywhere else it stays put. Hidden while there is one frame, but
+    its room is kept."""
 
     # The user moved to another frame.
     moved = pyqtSignal()
@@ -23,6 +24,10 @@ class FrameSlider(QWidget):
         self.position = QLabel("", self)
         row.addWidget(self.slider, 1)
         row.addWidget(self.position)
+        # Keep its room while hidden, so the image does not resize when a second frame arrives.
+        policy = self.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)
+        self.setSizePolicy(policy)
         self.setVisible(False)
 
     def take_count(self, count: int) -> None:
