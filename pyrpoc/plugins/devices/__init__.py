@@ -12,6 +12,7 @@ from .andor_ccd.device import AndorCCD, SpectrumReadout
 from .andor_ccd.panel import AndorCcdPanel
 from .andor_ccd.sdk import AndorError
 from .daq.device import DAQ, DaqError
+from .dual_galvo.device import DualGalvo
 from .galvo.device import Galvo
 from .prior_stage.device import PriorStage
 from .prior_stage.panel import PriorStagePanel
@@ -31,6 +32,7 @@ __all__ = [
     "AndorError",
     "DAQ",
     "DaqError",
+    "DualGalvo",
     "FlimMeasurement",
     "Galvo",
     "PriorError",
