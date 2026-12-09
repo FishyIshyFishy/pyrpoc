@@ -24,7 +24,7 @@ class ScannerCoregistration:
     known; what each scanner measured; and the settings they were measured with."""
 
     parameters: dict[str, Any]
-    quality: dict[str, float | None]
+    quality: dict[str, Any]
     measurements: dict[str, Any]
     taken_with: dict[str, Any]
 
