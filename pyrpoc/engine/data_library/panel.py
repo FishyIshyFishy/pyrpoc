@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from PyQt6.QtCore import QPoint, Qt, QUrl
-from PyQt6.QtGui import QAction, QDesktopServices
+from PyQt6.QtGui import QAction, QDesktopServices, QKeySequence
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -30,7 +30,7 @@ from PyQt6.QtWidgets import (
 from pyrpoc.core.panels import Panel
 from pyrpoc.core.program_output import ProgramOutput
 from pyrpoc.core.recording import Recording
-from pyrpoc.utils.widgets.empty_state import EmptyState
+from pyrpoc.utils.widgets.empty_backdrop import EmptyBackdrop
 from pyrpoc.utils.widgets.table import tree_header, viewport_of
 
 from .details import DetailsDialog
@@ -101,15 +101,9 @@ class DataLibraryPanel(Panel):
         root = QVBoxLayout(self)
         root.setContentsMargins(8, 4, 8, 8)
         root.setSpacing(6)
-        self.empty = EmptyState(
-            "Nothing open",
-            "Acquired data appears here as it arrives. Open… loads a saved recording or a "
-            "whole folder.",
-            self,
-        )
-        root.addWidget(self.empty)
+        self.empty = EmptyBackdrop("No data yet", "empty_library", self)
+        root.addWidget(self.empty, 1)
         root.addWidget(self.build_tree_view(), 1)
-        root.addStretch(0)
         root.addLayout(self.build_actions_row())
 
         self.library.subscribe(self.rebuild)
@@ -121,7 +115,8 @@ class DataLibraryPanel(Panel):
     def build_tree_view(self) -> QTreeWidget:
         self.tree = QTreeWidget(self)
         self.tree.setHeaderLabels(COLUMNS)
-        self.tree.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        # Click, Ctrl+click, Shift+click and Ctrl+A select as in a file explorer.
+        self.tree.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tree.setAlternatingRowColors(True)
         self.tree.setUniformRowHeights(True)
         header = tree_header(self.tree)
@@ -140,6 +135,12 @@ class DataLibraryPanel(Panel):
         self.tree.itemDoubleClicked.connect(lambda item, _column: self.open_details(item))
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self.show_row_menu)
+        self.delete_action = QAction("Delete", self.tree)
+        self.delete_action.setShortcut(QKeySequence.StandardKey.Delete)
+        self.delete_action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        self.delete_action.setShortcutVisibleInContextMenu(False)
+        self.delete_action.triggered.connect(self.delete_selected)
+        self.tree.addAction(self.delete_action)
         return self.tree
 
     def build_actions_row(self) -> QHBoxLayout:
@@ -164,19 +165,12 @@ class DataLibraryPanel(Panel):
         open_btn.setMenu(open_menu)
         open_btn.setToolTip("Load every recording in a folder, or one recording by its _meta.json.")
         row.addWidget(open_btn)
-        self.close_btn = QPushButton("Close", self)
-        self.close_btn.setToolTip(
-            "Drop the selection from memory: its recording, or a whole folder. "
-            "Files already saved stay on disk."
-        )
-        self.close_btn.clicked.connect(self.close_selected)
-        row.addWidget(self.close_btn)
         return row
 
     def rebuild(self) -> None:
         """Redraw the tree, keeping the selection and folding where the rows survive."""
         # Membership changes are rare enough for a full rebuild.
-        chosen = self.selected_key()
+        chosen = {node_key(node) for node in self.selected_nodes()}
         self.tree.clear()
         self.nodes.clear()
         self.output_items.clear()
@@ -187,11 +181,10 @@ class DataLibraryPanel(Panel):
         )
         for experiment in experiments:
             self.add_experiment(experiment)
-        if chosen is not None:
-            for item in self.items():
-                node = self.node_of(item)
-                if node is not None and node_key(node) == chosen:
-                    self.tree.setCurrentItem(item)
+        for item in self.items():
+            node = self.node_of(item)
+            if node is not None and node_key(node) in chosen:
+                item.setSelected(True)
         has_rows = bool(experiments)
         self.tree.setVisible(has_rows)
         self.empty.setVisible(not has_rows)
@@ -317,38 +310,59 @@ class DataLibraryPanel(Panel):
         warning = "color: palette(highlight); font-weight: bold;"
         self.total_label.setStyleSheet(warning if library.over_limit else "color: palette(mid);")
 
-    def selected_node(self) -> Node | None:
-        items = self.tree.selectedItems()
-        return self.node_of(items[0]) if len(items) == 1 else None
+    def selected_nodes(self) -> list[Node]:
+        """What the selected rows show, top to bottom."""
+        return [
+            node
+            for item in self.items()
+            if item.isSelected() and (node := self.node_of(item)) is not None
+        ]
 
-    def selected_key(self) -> str | None:
-        node = self.selected_node()
-        return None if node is None else node_key(node)
-
-    def close_selected(self) -> None:
-        node = self.selected_node()
-        if node is not None:
-            self.close_node(node)
-
-    def close_node(self, node: Node) -> None:
-        """Close what a row shows: a folder, every unsaved recording, or one recording, which
-        closes with all its outputs."""
-        if isinstance(node, ExperimentNode):
-            if node.folder is not None:
-                self.library.close_experiment(node.folder)
-                return
-            for recording in node.recordings:
-                self.library.close(recording)
+    def delete_selected(self) -> None:
+        """Remove every selected row from the library, asking first when that would lose
+        recordings never saved to disk."""
+        nodes = self.selected_nodes()
+        folders = [
+            node.folder
+            for node in nodes
+            if isinstance(node, ExperimentNode) and node.folder is not None
+        ]
+        # A recording in a selected folder goes with the folder; one selected twice, once.
+        recordings = [
+            recording
+            for recording in dict.fromkeys(each for node in nodes for each in recordings_of(node))
+            if recording.folder not in folders
+        ]
+        unsaved = [recording for recording in recordings if recording.location is None]
+        if unsaved and not self.confirm_losing(len(unsaved)):
             return
-        self.library.close(node if isinstance(node, Recording) else node.recording)
+        self.library.close_many(recordings, folders)
+
+    def confirm_losing(self, count: int) -> bool:
+        noun = "recording was" if count == 1 else f"{count} recordings were"
+        answer = QMessageBox.question(
+            self,
+            "Delete Unsaved Data",
+            f"{'This' if count == 1 else 'These'} {noun} never saved to disk and will be "
+            "lost. Delete anyway?",
+        )
+        return answer == QMessageBox.StandardButton.Yes
 
     def show_row_menu(self, position: QPoint) -> None:
+        """The selection's menu. Right-clicking a row outside the selection selects that row
+        alone first, which the tree does on the press, as a file explorer does."""
         item = self.tree.itemAt(position)
-        node = self.node_of(item) if item is not None else None
-        if item is None or node is None:
+        if item is None or self.node_of(item) is None or not item.isSelected():
             return
-        self.tree.setCurrentItem(item)
+        nodes = self.selected_nodes()
         menu = QMenu(self)
+        if len(nodes) == 1:
+            self.add_single_row_actions(menu, item, nodes[0])
+            menu.addSeparator()
+        menu.addAction(self.delete_action)
+        menu.exec(viewport_of(self.tree).mapToGlobal(position))
+
+    def add_single_row_actions(self, menu: QMenu, item: QTreeWidgetItem, node: Node) -> None:
         if not isinstance(node, ExperimentNode):
             menu.addAction("Details…", lambda: self.open_details(item))
         folder = folder_of(node)
@@ -356,9 +370,6 @@ class DataLibraryPanel(Panel):
             menu.addAction(self.save_action(node, menu))
         else:
             menu.addAction("Show in folder", lambda: self.show_in_folder(folder))
-        menu.addSeparator()
-        menu.addAction(close_label(node), lambda: self.close_node(node))
-        menu.exec(viewport_of(self.tree).mapToGlobal(position))
 
     def open_details(self, item: QTreeWidgetItem) -> None:
         node = self.node_of(item)
@@ -430,13 +441,11 @@ class DataLibraryPanel(Panel):
         QMessageBox.warning(self, "Could Not Open Recording", message)
 
     def refresh_actions(self) -> None:
-        """An empty panel shows the hint and what can fill it, with no Close
-        button to grey out."""
-        has_rows = bool(self.nodes)
+        """Show the memory total only when there are rows, and enable Delete only
+        when some are selected."""
         self.refresh_total()
-        self.total_label.setVisible(has_rows)
-        self.close_btn.setVisible(has_rows)
-        self.close_btn.setEnabled(self.selected_node() is not None)
+        self.total_label.setVisible(bool(self.nodes))
+        self.delete_action.setEnabled(bool(self.selected_nodes()))
 
 
 def node_key(node: Node) -> str:
@@ -457,7 +466,8 @@ def default_name(recording: Recording) -> str:
     return recording.name or recording.program_key
 
 
-def close_label(node: Node) -> str:
+def recordings_of(node: Node) -> list[Recording]:
+    """The recordings a row stands for: a group's, its own, or its output's."""
     if isinstance(node, ExperimentNode):
-        return "Close all unsaved" if node.folder is None else "Close folder"
-    return "Close recording"
+        return node.recordings
+    return [node if isinstance(node, Recording) else node.recording]

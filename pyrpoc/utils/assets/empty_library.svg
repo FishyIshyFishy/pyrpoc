@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round">
+  <title>Empty library</title>
+  <circle cx="100" cy="100" r="70"/>
+  <circle cx="76" cy="82" r="5" fill="currentColor"/>
+  <circle cx="124" cy="82" r="5" fill="currentColor"/>
+  <path d="M70 140 Q 100 110 130 140"/>
+</svg>

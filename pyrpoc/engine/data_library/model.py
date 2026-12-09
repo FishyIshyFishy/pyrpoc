@@ -151,18 +151,23 @@ class LibraryModel(QObject):
 
     def close(self, recording: Recording) -> None:
         """Drop ``recording`` from memory. Files already saved stay on disk."""
-        for program_output in recording.outputs.values():
-            program_output.unsubscribe(self.output_changed.emit)
-        self.store.close(recording)
+        self.close_many([recording], [])
 
-    def close_experiment(self, folder: Path) -> None:
-        """Drop every recording saved in ``folder`` and stop showing it."""
-        for recording in self.store.recordings():
-            if recording.folder == folder:
-                self.close(recording)
-        if folder in self.folders:
-            self.folders.remove(folder)
-        self.store.notify()
+    def close_many(self, recordings: list[Recording], folders: list[Path]) -> None:
+        """Drop ``recordings`` and every recording saved in ``folders``, and stop showing those
+        folders, redrawing once. Files already saved stay on disk."""
+        for folder in folders:
+            if folder in self.folders:
+                self.folders.remove(folder)
+        doomed = [
+            recording
+            for recording in self.store.recordings()
+            if recording in recordings or recording.folder in folders
+        ]
+        for recording in doomed:
+            for program_output in recording.outputs.values():
+                program_output.unsubscribe(self.output_changed.emit)
+        self.store.close_all(doomed)
 
     def schedule_purge(self) -> None:
         if self.store.auto_purge and not self._purge_timer.isActive():

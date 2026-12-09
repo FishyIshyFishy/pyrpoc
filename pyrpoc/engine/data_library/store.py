@@ -36,8 +36,13 @@ class LibraryStore:
         self.notify()
 
     def close(self, recording: Recording) -> None:
+        self.close_all([recording])
+
+    def close_all(self, recordings: list[Recording]) -> None:
+        """Drop every one of ``recordings``, telling subscribers once."""
         with self._lock:
-            self._recordings.remove(recording)
+            for recording in recordings:
+                self._recordings.remove(recording)
         self.notify()
 
     def recordings(self) -> list[Recording]:
