@@ -9,7 +9,7 @@ import numpy as np
 from pyrpoc.core.program import RunContext
 from pyrpoc.plugins.devices import DAQ, Galvo, PriorStage
 from pyrpoc.plugins.program_io.inputs import AI_CHANNELS
-from pyrpoc.plugins.programs.building_blocks.settings import ScanGeometry, rate_hz
+from pyrpoc.plugins.programs.building_blocks.settings import AiRange, ScanGeometry, rate_hz
 
 from ...functions.galvo_raster import Raster, ai_labels, pixel_samples, raster_waveform
 from ..interfaces.microscope import DigitalLine
@@ -24,6 +24,7 @@ class RigMicroscope:
         self.galvo = ctx.devices[Galvo]
         self.stage = ctx.devices[PriorStage]
         self.sample_rate_hz = rate_hz(ctx.inputs)
+        self.ai_range = AiRange.from_inputs(ctx.inputs)
         self.channels = ctx.inputs[AI_CHANNELS]
         self.rasters: dict[tuple[ScanGeometry, tuple[DigitalLine, ...]], Raster] = {}
 
@@ -45,6 +46,7 @@ class RigMicroscope:
                 self.channels,
                 scan,
                 self.sample_rate_hz,
+                self.ai_range,
                 samples,
                 waveform,
                 ttl,

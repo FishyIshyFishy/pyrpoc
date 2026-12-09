@@ -1,5 +1,5 @@
 """The scan, read from its program inputs: ``ScanGeometry``, which turns them into volts, the
-DAQ's rate and FLIM's trigger lines, and the focus search."""
+DAQ's rate and input range, FLIM's trigger lines, and the focus search."""
 
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ from pyrpoc.core.program_input import (
     ProgramInputValues,
 )
 from pyrpoc.plugins.program_io.inputs import (
+    AI_MAX_V,
+    AI_MIN_V,
     DWELL_TIME_US,
     EXTRA_LEFT,
     EXTRA_RIGHT,
@@ -45,6 +47,25 @@ def values_from_parameters(
 def rate_hz(inputs: InputReader) -> float:
     """The sample rate input, in the Hz the DAQ is given."""
     return inputs[SAMPLE_RATE_MHZ] * 1e6
+
+
+@dataclass(frozen=True)
+class AiRange:
+    """The volts the analog inputs expect, from which the DAQ picks its input range."""
+
+    min_v: float
+    max_v: float
+
+    @classmethod
+    def from_inputs(cls, values: InputReader) -> AiRange:
+        """Raises ``ParameterError`` if the minimum is not below the maximum."""
+        ai_range = cls(values[AI_MIN_V], values[AI_MAX_V])
+        if ai_range.min_v >= ai_range.max_v:
+            raise ParameterError(
+                f"the AI minimum ({ai_range.min_v} V) must be below the maximum "
+                f"({ai_range.max_v} V)"
+            )
+        return ai_range
 
 
 # The inputs ``ScanGeometry`` is made from.

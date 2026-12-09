@@ -16,6 +16,7 @@ from nidaqmx.constants import AcquisitionType
 from nidaqmx.stream_readers import AnalogMultiChannelReader
 
 from pyrpoc.plugins.devices import DAQ, DaqError, Galvo
+from pyrpoc.plugins.programs.building_blocks.settings import AiRange
 
 # Allowed beyond the scan's own length before a wait gives up.
 TIMEOUT_MARGIN_S = 5.0
@@ -105,9 +106,11 @@ def acquire(
     waveform: np.ndarray,
     ttl: dict[str, np.ndarray],
     sample_rate_hz: float,
+    ai_range: AiRange,
 ) -> np.ndarray:
-    """Play ``waveform`` on the galvos and read the analog inputs ``channels`` on its clock,
-    with ``ttl`` on the digital lines: the raw ``(channels, samples)`` stream."""
+    """Play ``waveform`` on the galvos and read the analog inputs ``channels``, expecting
+    ``ai_range``, on its clock, with ``ttl`` on the digital lines: the raw ``(channels, samples)``
+    stream."""
     device = daq.config.device_name
     total = waveform.shape[1]
     clocked = {channel: signal for channel, signal in ttl.items() if is_clocked(channel)}
@@ -120,7 +123,9 @@ def acquire(
             clock_galvos(galvos, device, galvo, sample_rate_hz, total)
             inputs = stack.enter_context(nx.Task())
             for index in channels:
-                inputs.ai_channels.add_ai_voltage_chan(f"{device}/ai{index}")
+                inputs.ai_channels.add_ai_voltage_chan(
+                    f"{device}/ai{index}", min_val=ai_range.min_v, max_val=ai_range.max_v
+                )
             follow_galvo_clock(inputs, device, sample_rate_hz, total)
             followers = [inputs]
             if clocked:

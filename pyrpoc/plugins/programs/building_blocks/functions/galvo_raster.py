@@ -9,7 +9,7 @@ import numpy as np
 from pyrpoc.core.program import RunContext
 from pyrpoc.plugins.devices import DAQ, Galvo
 from pyrpoc.plugins.program_io.inputs import AI_CHANNELS, MASK_LINES, MASKS, lines_for
-from pyrpoc.plugins.programs.building_blocks.settings import ScanGeometry, rate_hz
+from pyrpoc.plugins.programs.building_blocks.settings import AiRange, ScanGeometry, rate_hz
 
 from .daq_tasks import acquire
 from .mask_ttl import mask_ttl
@@ -49,6 +49,7 @@ class Raster:
     channels: tuple[int, ...]
     scan: ScanGeometry
     sample_rate_hz: float
+    ai_range: AiRange
     samples_per_pixel: int
     waveform: np.ndarray
     ttl: dict[str, np.ndarray]
@@ -69,6 +70,7 @@ class Raster:
             ctx.inputs[AI_CHANNELS],
             scan,
             sample_rate_hz,
+            AiRange.from_inputs(ctx.inputs),
             samples_per_pixel,
             waveform,
             ttl,
@@ -82,7 +84,13 @@ class Raster:
         """One scan as ``(C, H, W, S)``: every displayed pixel's raw samples,
         with the overscan columns dropped."""
         raw = acquire(
-            self.daq, self.galvo, self.channels, self.waveform, self.ttl, self.sample_rate_hz
+            self.daq,
+            self.galvo,
+            self.channels,
+            self.waveform,
+            self.ttl,
+            self.sample_rate_hz,
+            self.ai_range,
         )
         scan = self.scan
         cube = raw.astype(np.float32).reshape(

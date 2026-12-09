@@ -6,6 +6,8 @@ from pyrpoc.core.program import Program, RunContext, program_registry
 from pyrpoc.plugins.devices import DAQ, Galvo
 from pyrpoc.plugins.program_io.inputs import (
     AI_CHANNELS,
+    AI_MAX_V,
+    AI_MIN_V,
     MASK_LINES,
     MASKS,
     NUM_FRAMES,
@@ -25,16 +27,25 @@ class Confocal(Program):
     group = "Confocal Fluorescence"
     order = 10
     devices = [Galvo, DAQ]
-    inputs = [*SCAN_GEOMETRY_INPUTS, NUM_FRAMES, SAMPLE_RATE_MHZ, AI_CHANNELS, MASKS, MASK_LINES]
+    inputs = [
+        *SCAN_GEOMETRY_INPUTS,
+        NUM_FRAMES,
+        SAMPLE_RATE_MHZ,
+        AI_MIN_V,
+        AI_MAX_V,
+        AI_CHANNELS,
+        MASKS,
+        MASK_LINES,
+    ]
     # MASKS has no row: masks are drawn and edited in a Mask Editor.
     cards = {
         "Scan": SCAN_GEOMETRY_INPUTS,
         "Frames": (NUM_FRAMES,),
-        "DAQ": (SAMPLE_RATE_MHZ, AI_CHANNELS),
+        "DAQ": (SAMPLE_RATE_MHZ, AI_MIN_V, AI_MAX_V, AI_CHANNELS),
         "Modulation": (MASK_LINES,),
     }
     # What sets the shape of each image.
-    fixed = [*SCAN_GEOMETRY_INPUTS, SAMPLE_RATE_MHZ, AI_CHANNELS]
+    fixed = [*SCAN_GEOMETRY_INPUTS, SAMPLE_RATE_MHZ, AI_MIN_V, AI_MAX_V, AI_CHANNELS]
     saves = [MASKS]
     emits = {"intensity": ImageOutput}
     runners = [Single(), Continuous()]
