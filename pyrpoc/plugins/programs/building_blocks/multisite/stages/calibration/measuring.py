@@ -327,6 +327,26 @@ def start_calibrating(scope: Microscope, scan: ScanGeometry, sink: CalibrationSi
     return Calibrating(scope, scan, sink, channel, (x, y), home, reach)
 
 
+def axes_swapped(scope: Microscope, scan: ScanGeometry, sink: CalibrationSink) -> bool:
+    """Whether the scanner's fast axis follows the stage's y: a move along x, grown until the
+    view clearly shifts, shifts it more across the scan's fast axis than along it."""
+    # ``calibrate`` searches for each shift along its axis, so a swapped scanner fails there
+    # without saying why.
+    session = start_calibrating(scope, scan, sink)
+    move = FIRST_MOVE_UM
+    try:
+        for _ in range(MAX_TRIES):
+            distance, _, along, across = session.shift_px("x", move, 0.0, room_px(scan, "x"))
+            session.log_move("x", distance, float(np.hypot(along, across)), True)
+            if np.hypot(along, across) >= ROUGH_SHIFT_PX:
+                return abs(across) > abs(along)
+            move *= GROWTH
+    except BaseException:
+        scope.stop()
+        raise
+    raise CalibrationError(f"the stage moved {move / GROWTH:g} µm in x but the image did not")
+
+
 def calibrate(scope: Microscope, scan: ScanGeometry, sink: CalibrationSink) -> GalvoCalibration:
     """Measure both axes with ``scan``, showing every frame taken in ``sink``."""
     session = start_calibrating(scope, scan, sink)
