@@ -25,7 +25,7 @@ from .configure import ConfigureDialog
 from .inventory import DeviceInventory, DeviceStatus
 
 NAME, STATUS, CONNECTION = range(3)
-COLUMNS = ["Device", "Status", "Connection"]
+COLUMNS = ["Instrument", "Status", "Connection"]
 
 
 def status_of(device: Device, status: DeviceStatus, in_use: bool) -> str:
@@ -47,7 +47,7 @@ def status_of(device: Device, status: DeviceStatus, in_use: bool) -> str:
 
 
 class DevicesPanel(Panel):
-    display_name = "Devices"
+    display_name = "Instruments"
 
     def __init__(self, inventory: DeviceInventory):
         super().__init__()

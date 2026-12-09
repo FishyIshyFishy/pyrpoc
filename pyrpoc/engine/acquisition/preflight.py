@@ -70,7 +70,7 @@ class Preflight:
         required = list(self.start.program.devices)
         absent = claims.missing(required, self.start.inventory)
         if absent:
-            return [f"{cls.display_name} added in Devices" for cls in absent]
+            return [f"{cls.display_name} added in Instruments" for cls in absent]
         claimed = claims.resolve(required, self.start.inventory).values()
         # A run never opens a session itself, so one closed now would fail at its first call.
         closed = [

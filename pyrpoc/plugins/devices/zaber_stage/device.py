@@ -103,7 +103,7 @@ class ZaberStage(Device):
     def require_session(self) -> ZaberSession:
         if self.session is None:
             raise ZaberError(
-                f"{self.display_name} is not connected; connect it in the Devices panel"
+                f"{self.display_name} is not connected; connect it in the Instruments panel"
             )
         return self.session
 

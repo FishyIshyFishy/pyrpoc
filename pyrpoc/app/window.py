@@ -49,7 +49,7 @@ class DockSpec:
 
 PANELS = [
     DockSpec(DockKey.ACQUISITION, "Acquisition", "dock.acquisition"),
-    DockSpec(DockKey.DEVICES, "Devices", "dock.devices"),
+    DockSpec(DockKey.DEVICES, "Instruments", "dock.devices"),
     # ADS restores docks by object name, so renaming this strands saved layouts.
     DockSpec(DockKey.DATA, "Data Library", "dock.views"),
 ]

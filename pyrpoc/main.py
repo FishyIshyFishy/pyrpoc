@@ -91,7 +91,7 @@ def connect_saved_devices(window: QWidget, inventory: DeviceInventory) -> None:
         return
     lines = "\n".join(f"{inventory.name(device)}: {inventory.fault(device)}" for device in failed)
     QMessageBox.warning(
-        window, "Devices Not Connected", f"These devices could not connect:\n\n{lines}"
+        window, "Instruments Not Connected", f"These instruments could not connect:\n\n{lines}"
     )
 
 
@@ -101,7 +101,7 @@ def parse_args() -> tuple[argparse.Namespace, list[str]]:
     parser.add_argument(
         "--simulated",
         action="store_true",
-        help="add a simulated dish, its devices and programs, for working without instruments",
+        help="add a simulated dish, its instruments and programs, for working without real ones",
     )
     return parser.parse_known_args()
 
