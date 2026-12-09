@@ -28,7 +28,8 @@ class DualGalvoPinpoint(Program):
     devices = [DualGalvo]
     inputs = [PINPOINT_SCANNERS, GALVO_TARGET, *COREGISTRATION_INPUTS]
     cards = {
-        "Point": (PINPOINT_SCANNERS, GALVO_TARGET),
+        # The target is the primary's volts; the secondary follows through the coregistration.
+        "Point (Primary Volts)": (PINPOINT_SCANNERS, GALVO_TARGET),
         "Scanner Coregistration": COREGISTRATION_INPUTS,
     }
     runners = [

@@ -18,14 +18,16 @@ SCAN_SCANNERS = choice_input(
     "Scan With",
     PRIMARY,
     choices=(PRIMARY, SECONDARY, BOTH),
-    tooltip="Which scanner sweeps. The other stays where it was parked.",
+    tooltip="Which scanner sweeps, over the primary's volts below, the secondary through the "
+    "coregistration; the other stays where it was parked",
 )
 PINPOINT_SCANNERS = choice_input(
     "pinpoint_scanners",
     "Park",
     BOTH,
     choices=(PRIMARY, SECONDARY, BOTH),
-    tooltip="Which scanner is sent to the point",
+    tooltip="Which scanner is sent to the point, given in the primary's volts, the secondary "
+    "through the coregistration",
 )
 
 # Above 0, since mapping back to the primary divides by it.
