@@ -20,6 +20,9 @@ from pyrpoc.utils.widgets.levels import autoscale_levels, mono_levels
 # Columns the strip makes room for before scrolling the rest sideways.
 COLUMNS_WITHOUT_SCROLLING = 4
 
+# Whether each channel is shown, and its low and high levels: all a colouring depends on.
+ChannelLevels = tuple[tuple[bool, float, float], ...]
+
 
 @dataclass
 class ChannelColumn:
@@ -83,6 +86,12 @@ class ChannelStrip(QScrollArea):
             scaled = np.clip((plane - low) / max(high - low, 1e-12), 0.0, 1.0)
             out += scaled[..., None] * (np.asarray(column.rgb, dtype=np.float32) / 255.0)
         return np.clip(out, 0.0, 1.0)
+
+    def levels(self) -> ChannelLevels:
+        """What ``colour`` colours with now."""
+        return tuple(
+            (column.shown.isChecked(), *mono_levels(column.histogram)) for column in self.columns
+        )
 
     def apply_levels(self, column: ChannelColumn, low: float, high: float) -> None:
         # Blocked so levels set here are not mistaken for the user dragging them.

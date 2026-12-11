@@ -25,6 +25,12 @@ from .regions import Regions
 
 # How long a note, such as where the stage was sent, stays in place of the status line, in s.
 NOTICE_S = 6.0
+# A run reports every tile, so changes within this many ms are drawn once.
+REDRAW_MS = 250
+# Images coloured with old levels are recoloured this many at a time, this many ms apart, so
+# the window never stalls however many tiles a mosaic holds.
+RECOLOUR_BATCH = 5
+RECOLOUR_GAP_MS = 20
 
 
 def action(menu: QMenu, text: str, enabled: bool, does: Callable[[], None]) -> None:
@@ -69,6 +75,13 @@ class MosaicPanel(DataPanel[MosaicOutput]):
         self.clock.setInterval(1000)
         self.clock.timeout.connect(self.show_status)
         self.clock.start()
+        self.redraw_timer = QTimer(self)
+        self.redraw_timer.setSingleShot(True)
+        self.redraw_timer.setInterval(REDRAW_MS)
+        self.redraw_timer.timeout.connect(self.redraw)
+        self.recolour_timer = QTimer(self)
+        self.recolour_timer.setInterval(RECOLOUR_GAP_MS)
+        self.recolour_timer.timeout.connect(self.recolour_some)
         self.connect_source()
 
     def build_buttons(self) -> None:
@@ -100,6 +113,13 @@ class MosaicPanel(DataPanel[MosaicOutput]):
         canvas.menu_asked.connect(self.show_menu)
         self.channels.changed.connect(self.recolour)
 
+    def refresh(self) -> None:
+        if not self.redraw_timer.isActive():
+            self.redraw_timer.start()
+
+    def redraw(self) -> None:
+        super().refresh()
+
     def draw(self, program_output: MosaicOutput) -> None:
         if not len(program_output):
             self.show_status()
@@ -110,13 +130,19 @@ class MosaicPanel(DataPanel[MosaicOutput]):
             planes = program_output[len(program_output) - 1]
         # Levels are judged on the overview once there is one, else on the newest tile.
         self.channels.set_planes(list(planes), list(program_output.channels))
-        self.canvas.show_mosaic(program_output, self.channels.colour)
-        self.canvas.recolour(self.channels.colour)
+        self.canvas.show_mosaic(program_output, self.channels.colour, self.channels.levels())
+        self.recolour()
         self.show_status()
 
     def recolour(self) -> None:
-        if self.channels.planes:
-            self.canvas.recolour(self.channels.colour)
+        """Start recolouring what was coloured with other levels, a few images at a time."""
+        if self.channels.planes and not self.recolour_timer.isActive():
+            self.recolour_timer.start()
+
+    def recolour_some(self) -> None:
+        levels = self.channels.levels()
+        if not self.canvas.recolour_stale(self.channels.colour, levels, RECOLOUR_BATCH):
+            self.recolour_timer.stop()
 
     def clear(self) -> None:
         self.channels.clear_planes()
