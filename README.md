@@ -14,6 +14,8 @@ The instructions here are for windows. This project uses `uv`: to get set up, fo
 
 Then, any time you want to open pyrpoc, open the command line and type the command `pyrpoc`. 
 
+To control just one instrument, without the rest of the workbench, use `pyrpoc --instrument <name>`, for example `pyrpoc --instrument zaber_stage`. It uses the settings the workbench last saved for that instrument. `pyrpoc --help` lists every flag and the instruments that can be opened this way.
+
 ## Developer installation
 
 1. Clone the repository and navigate to the project root.
