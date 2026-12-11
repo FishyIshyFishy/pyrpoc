@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import QFrame, QGraphicsScene, QGraphicsView, QWidget
 from pyrpoc.plugins.program_io.outputs import MosaicOutput
 
 from .boxes import Drawing, RegionBoxes, square
+from .channels import ChannelLevels
 from .regions import Regions
 from .tiles import Colouring, TileLayer
 
@@ -72,10 +73,10 @@ class MosaicCanvas(QGraphicsView):
     def accent(self) -> QColor:
         return self.palette().color(QPalette.ColorRole.Highlight)
 
-    def show_mosaic(self, mosaic: MosaicOutput, colour: Colouring) -> None:
+    def show_mosaic(self, mosaic: MosaicOutput, colour: Colouring, levels: ChannelLevels) -> None:
         """Lay what ``mosaic`` holds, fitting the view to it the first time anything shows."""
         was_empty = not self.tiles.laid
-        self.tiles.show(mosaic, colour)
+        self.tiles.show(mosaic, colour, levels)
         if len(mosaic) and mosaic.field_um != self.field_um:
             self.field_um = mosaic.field_um
             self.set_drawing(False)
@@ -85,8 +86,8 @@ class MosaicCanvas(QGraphicsView):
         if was_empty and self.tiles.laid:
             self.fit_all()
 
-    def recolour(self, colour: Colouring) -> None:
-        self.tiles.recolour(colour)
+    def recolour_stale(self, colour: Colouring, levels: ChannelLevels, count: int) -> bool:
+        return self.tiles.recolour_stale(colour, levels, count)
 
     def clear_mosaic(self) -> None:
         self.tiles.clear()
