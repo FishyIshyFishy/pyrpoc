@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.scripts]
-pyrpoc = "pyrpoc.main:main"
+pyrpoc = "pyrpoc.app.launch.main:main"
 
 [tool.setuptools.packages.find]
 include = ["pyrpoc*"]
@@ -273,7 +273,7 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "Inside app: session > window > menubar > theme | application"
+name = "Inside app: launch > session > window > menubar > theme | application"
 type = "layers"
 containers = ["pyrpoc.app"]
-layers = ["session", "window", "menubar", "theme | application"]
+layers = ["launch", "session", "window", "menubar", "theme | application"]
